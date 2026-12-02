@@ -43,6 +43,7 @@ let currentUser = null;
 let userProfile = null;
 let wordsCache = [];
 let pendingRequests = [];
+let uiItemRequests = [];
 let uiItemsCache = [];
 let pendingNickname = ""; // 新規登録時の表示名（onAuthStateChanged側のプロフィール作成で使う）
 
@@ -80,10 +81,26 @@ function updateTitleButton() {
 
 /* ====================== プロフィール ====================== */
 
+const THEME_VAR_KEYS = [
+  ["bg", "--bg"], ["surface", "--surface"], ["surfaceAlt", "--surface-alt"],
+  ["text", "--text"], ["muted", "--muted"], ["accent", "--accent"],
+  ["accentText", "--accent-text"], ["border", "--border"]
+];
+function clearThemeVars() {
+  for (const [, cssVar] of THEME_VAR_KEYS) document.body.style.removeProperty(cssVar);
+}
 function applyEquippedUI(profile) {
   const equippedTheme = profile?.equippedTheme || "default";
   const equippedTitle = profile?.equippedTitle || "見習い単語ハンター";
   document.body.setAttribute("data-theme", equippedTheme);
+  // 色データを直接持つテーマ（ユーザー申請→承認されたカスタムテーマ）は CSS変数へ直書きする
+  const themeItem = uiItemsCache.find(i => i.type === "theme" && i.theme === equippedTheme);
+  clearThemeVars();
+  if (themeItem?.colors) {
+    for (const [key, cssVar] of THEME_VAR_KEYS) {
+      if (themeItem.colors[key]) document.body.style.setProperty(cssVar, themeItem.colors[key]);
+    }
+  }
   document.getElementById("badge-title").textContent = equippedTitle;
 }
 
@@ -121,6 +138,13 @@ async function ensureUserProfile(user, nicknameInput = "") {
     userProfile = defaultProfile;
   } else {
     userProfile = snap.data();
+    // 初期アイテム（標準テーマ・初期称号）を持っていない既存ユーザーへ配布する
+    const ownedNow = userProfile.ownedItems || [];
+    const missingStarters = STARTER_ITEM_IDS.filter(id => !ownedNow.includes(id));
+    if (missingStarters.length > 0) {
+      userProfile.ownedItems = [...ownedNow, ...missingStarters];
+      await updateDoc(ref, { ownedItems: userProfile.ownedItems });
+    }
     if (nicknameInput && !userProfile.nickname) {
       userProfile.nickname = nicknameInput;
       await updateDoc(ref, { nickname: nicknameInput });
@@ -163,7 +187,7 @@ function renderWordsList() {
 function renderInventory() {
   const container = document.getElementById("inventory-list");
   if (!container || !userProfile) return;
-  const owned = userProfile.ownedItems || [...STARTER_ITEM_IDS];
+  const owned = [...new Set([...(userProfile.ownedItems || []), ...STARTER_ITEM_IDS])];
   const itemsToShow = uiItemsCache.filter(item => owned.includes(item.id));
 
   if (itemsToShow.length === 0) {
@@ -681,6 +705,141 @@ window.pullGacha = async function () {
     </div>
   `;
 };
+
+/* ====================== UIテーマ・称号の申請・承認 ====================== */
+
+window.onUiReqTypeChange = function () {
+  const isTitle = document.getElementById("ui-req-type").value === "title";
+  document.getElementById("ui-req-title-row").classList.toggle("hidden", !isTitle);
+  document.getElementById("ui-req-colors").classList.toggle("hidden", isTitle);
+};
+
+function readUiReqColors() {
+  return {
+    bg: document.getElementById("ui-color-bg").value,
+    surface: document.getElementById("ui-color-surface").value,
+    surfaceAlt: document.getElementById("ui-color-surface").value,
+    text: document.getElementById("ui-color-text").value,
+    muted: document.getElementById("ui-color-muted").value,
+    accent: document.getElementById("ui-color-accent").value,
+    accentText: "#ffffff",
+    border: document.getElementById("ui-color-border").value
+  };
+}
+
+function updateUiReqPreview() {
+  const preview = document.getElementById("ui-req-preview");
+  if (!preview) return;
+  const c = readUiReqColors();
+  preview.style.background = c.bg;
+  preview.style.color = c.text;
+  preview.style.borderColor = c.border;
+  const card = preview.querySelector(".preview-card");
+  if (card) { card.style.background = c.surface; card.style.borderColor = c.border; }
+  const btn = preview.querySelector(".preview-btn");
+  if (btn) { btn.style.background = c.accent; btn.style.color = c.accentText; }
+  const sub = preview.querySelector(".preview-muted");
+  if (sub) sub.style.color = c.muted;
+}
+
+window.submitUiItemRequest = async function () {
+  const msg = document.getElementById("ui-req-msg");
+  if (!currentUser) { msg.innerHTML = `<span class="msg-err">ログインが必要です。</span>`; return; }
+  const type = document.getElementById("ui-req-type").value;
+  const name = document.getElementById("ui-req-name").value.trim();
+  const rarity = document.getElementById("ui-req-rarity").value;
+  if (!name) { msg.innerHTML = `<span class="msg-err">名前を入力してください。</span>`; return; }
+
+  const payload = { type, name, rarity, status: "pending",
+    requestedBy: currentUser.uid, requestedByName: userProfile?.nickname || "プレイヤー",
+    createdAt: serverTimestamp() };
+
+  if (type === "title") {
+    const title = document.getElementById("ui-req-title").value.trim();
+    if (!title) { msg.innerHTML = `<span class="msg-err">称号の文字列を入力してください。</span>`; return; }
+    if (uiItemsCache.some(i => i.type === "title" && i.title === title) ||
+        uiItemRequests.some(r => r.type === "title" && r.title === title)) {
+      msg.innerHTML = `<span class="msg-err">その称号はすでに存在するか、申請中です。</span>`; return;
+    }
+    payload.title = title;
+  } else {
+    if (uiItemsCache.some(i => i.type === "theme" && i.name === name) ||
+        uiItemRequests.some(r => r.type === "theme" && r.name === name)) {
+      msg.innerHTML = `<span class="msg-err">そのテーマ名はすでに存在するか、申請中です。</span>`; return;
+    }
+    payload.colors = readUiReqColors();
+  }
+
+  try {
+    await addDoc(collection(db, "uiItemRequests"), payload);
+    msg.innerHTML = `<span class="msg-ok">申請しました。管理者の承認後にガチャへ追加されます。</span>`;
+    document.getElementById("ui-req-name").value = "";
+    const t = document.getElementById("ui-req-title"); if (t) t.value = "";
+    await loadMasterData();
+  } catch (err) {
+    msg.innerHTML = `<span class="msg-err">申請に失敗しました：${escapeHtml(err.message)}</span>`;
+  }
+};
+
+function renderUiItemRequests() {
+  const container = document.getElementById("ui-pending-list");
+  if (!container) return;
+  document.getElementById("ui-pending-count").textContent = uiItemRequests.length;
+  if (!isAdminUser()) {
+    container.innerHTML = `<p class="muted">承認・却下は管理者のみが行えます。</p>`;
+    return;
+  }
+  if (uiItemRequests.length === 0) {
+    container.innerHTML = `<p class="muted">承認待ちのUI申請はありません。</p>`;
+    return;
+  }
+  container.innerHTML = uiItemRequests.map(r => {
+    const swatches = r.type === "theme" && r.colors
+      ? `<div style="display:flex; gap:4px; margin:4px 0;">${["bg","surface","text","accent","border"].map(k =>
+          `<span title="${k}" style="display:inline-block; width:18px; height:18px; border:1px solid #999; border-radius:4px; background:${escapeHtml(r.colors[k] || "#fff")}"></span>`).join("")}</div>`
+      : "";
+    const detail = r.type === "title" ? `称号「${escapeHtml(r.title || "")}」` : "テーマ（色は左のプレビュー色）";
+    return `
+      <div class="stat-box left" style="margin-bottom: 10px;">
+        <div><span class="badge rarity-${escapeHtml(r.rarity || "R")}">${escapeHtml(r.rarity || "R")}</span> <strong>${escapeHtml(r.name || "")}</strong> <span class="badge">${r.type === "title" ? "称号" : "テーマ"}</span></div>
+        <div class="muted" style="margin: 4px 0;">${detail}／申請者：${escapeHtml(r.requestedByName || "不明")}</div>
+        ${swatches}
+        <button class="primary small" onclick="approveUiItemRequest('${r.id}')">承認する</button>
+        <button class="small" onclick="rejectUiItemRequest('${r.id}')">却下する</button>
+      </div>`;
+  }).join("");
+}
+
+window.approveUiItemRequest = async function (requestId) {
+  if (!isAdminUser()) { alert("承認は管理者のみが行えます。"); return; }
+  const reqItem = uiItemRequests.find(r => r.id === requestId);
+  if (!reqItem) return;
+  const itemId = (reqItem.type === "title" ? "title_" : "theme_") + requestId;
+  const item = { name: reqItem.name, rarity: reqItem.rarity || "R", type: reqItem.type };
+  if (reqItem.type === "title") item.title = reqItem.title;
+  else { item.theme = itemId; item.colors = reqItem.colors || null; }
+  try {
+    await setDoc(doc(db, "uiItems", itemId), item);
+    await deleteDoc(doc(db, "uiItemRequests", requestId));
+    await loadMasterData();
+  } catch (err) {
+    alert("承認に失敗しました：" + err.message);
+  }
+};
+
+window.rejectUiItemRequest = async function (requestId) {
+  if (!isAdminUser()) { alert("却下は管理者のみが行えます。"); return; }
+  try {
+    await deleteDoc(doc(db, "uiItemRequests", requestId));
+    await loadMasterData();
+  } catch (err) {
+    alert("却下に失敗しました：" + err.message);
+  }
+};
+
+// 色ピッカーのプレビュー連動
+document.querySelectorAll(".ui-color-input").forEach(el => el.addEventListener("input", updateUiReqPreview));
+updateUiReqPreview();
 
 /* ====================== ランキング ====================== */
 

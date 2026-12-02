@@ -204,6 +204,48 @@
         <p class="muted">承認・却下は管理者のみが行えます。承認すると、その単語が出題されるようになります。</p>
         <div id="pending-list"></div>
 
+        <h3 style="margin-top: 24px;">UIテーマ・称号を追加（申請制）</h3>
+        <p class="muted">テーマは色を選んで申請できます。管理者の承認後、ガチャの景品に追加されます。</p>
+        <div class="inline-form">
+          <select id="ui-req-type" onchange="onUiReqTypeChange()" aria-label="種類">
+            <option value="theme">UIテーマ</option>
+            <option value="title">称号</option>
+          </select>
+          <input id="ui-req-name" type="text" placeholder="名前（例: 夕焼けテーマ）" />
+          <select id="ui-req-rarity" aria-label="レア度">
+            <option value="N">N</option>
+            <option value="R" selected>R</option>
+            <option value="SR">SR</option>
+          </select>
+        </div>
+        <div id="ui-req-title-row" class="hidden" style="margin-top: 10px;">
+          <input id="ui-req-title" type="text" placeholder="称号の文字列（例: 夕焼けの勇者）" />
+        </div>
+        <div id="ui-req-colors" style="margin-top: 10px;">
+          <div class="inline-form">
+            <label>背景 <input class="ui-color-input" id="ui-color-bg" type="color" value="#fff7ed" /></label>
+            <label>カード <input class="ui-color-input" id="ui-color-surface" type="color" value="#ffffff" /></label>
+            <label>文字 <input class="ui-color-input" id="ui-color-text" type="color" value="#1e293b" /></label>
+            <label>サブ文字 <input class="ui-color-input" id="ui-color-muted" type="color" value="#64748b" /></label>
+            <label>アクセント <input class="ui-color-input" id="ui-color-accent" type="color" value="#ea580c" /></label>
+            <label>枠線 <input class="ui-color-input" id="ui-color-border" type="color" value="#cbd5e1" /></label>
+          </div>
+          <div id="ui-req-preview" style="margin-top: 10px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px;">
+            <div class="preview-card" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
+              <strong>プレビュー</strong>
+              <div class="preview-muted" style="font-size: 0.85rem;">こんな見た目になります</div>
+              <button class="preview-btn" type="button" style="margin-top: 6px; border: none; padding: 6px 12px; border-radius: 8px;">ボタン</button>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top: 12px;">
+          <button class="primary" onclick="submitUiItemRequest()">追加を申請</button>
+        </div>
+        <div id="ui-req-msg" class="muted" role="status"></div>
+
+        <h3 style="margin-top: 24px;">承認待ちのUI申請（<span id="ui-pending-count">0</span>件）</h3>
+        <div id="ui-pending-list"></div>
+
       </div>
     </section>
 
