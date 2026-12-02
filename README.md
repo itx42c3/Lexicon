@@ -17,6 +17,7 @@
 | `index.html` | 画面のHTML |
 | `style.css` | スタイル（テーマの着せ替え含む） |
 | `app.js` | アプリ本体（Firebase連携・ゲーム処理） |
+| `ui-items.js` | UIテーマ／称号の定義（追加・変更はこのファイルだけ） |
 | `firestore.rules` | Firestoreセキュリティルールのサンプル |
 
 ## セットアップ
@@ -30,6 +31,15 @@
 5. 静的ホスティング（GitHub Pagesなど）に `index.html` / `style.css` / `app.js` を配置すれば動作します
 
 ログインはメールアドレス＋パスワードです。学校などで使う場合は `user01@lexicon.local` のようなIDをあらかじめ配布する運用もできます（その場合、確認メールやパスワード再設定メールは届かないので注意）。
+
+## UIテーマ／称号の増やし方
+
+定義は `ui-items.js` に標準化されています（1アイテム＝1オブジェクト）。
+
+- **テーマ**：`style.css` に `body[data-theme="テーマ名"]` の色定義を追加し、`ui-items.js` に `{ id, type: "theme", theme: "テーマ名", name, rarity }` を1行追加
+- **称号**：`ui-items.js` に `{ id, type: "title", title: "称号", name, rarity }` を1行追加するだけ
+
+Firestore の `uiItems` コレクションに同じ `id` がある場合はそちらが優先され、コード側にしかないアイテムも自動でマージされます。
 
 ## 単語の申請・承認の流れ
 

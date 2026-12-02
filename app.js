@@ -33,17 +33,11 @@ const firebaseConfig = {
   appId: "1:573933201878:web:dda18634fa60215f9edc77"
 };
 
+import { UI_ITEMS, STARTER_ITEM_IDS } from "./ui-items.js";
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
-const DEFAULT_UI_ITEMS = [
-  { id: "default", name: "スタンダード・ライト", type: "theme", theme: "default", title: "見習い単語ハンター", rarity: "N" },
-  { id: "washi", name: "京和紙テーマ", type: "theme", theme: "washi", title: "文豪の書斎", rarity: "R" },
-  { id: "chalkboard", name: "教室の黒板テーマ", type: "theme", theme: "chalkboard", title: "放課後の特訓生", rarity: "R" },
-  { id: "cyber", name: "サイバーネオンテーマ", type: "theme", theme: "cyber", title: "電脳ボキャブラリー", rarity: "SR" },
-  { id: "title_master", name: "称号：単語の達人", type: "title", theme: null, title: "単語の達人", rarity: "SR" }
-];
 
 let currentUser = null;
 let userProfile = null;
@@ -102,7 +96,7 @@ function renderProfileUI() {
   document.getElementById("stat-tickets").textContent = tickets;
   document.getElementById("stat-score").textContent = userProfile.score ?? 0;
   document.getElementById("stat-clears").textContent = userProfile.clears ?? 0;
-  document.getElementById("stat-items").textContent = (userProfile.ownedItems || ["default"]).length;
+  document.getElementById("stat-items").textContent = (userProfile.ownedItems || STARTER_ITEM_IDS).length;
   document.getElementById("btn-pull-gacha").disabled = tickets <= 0;
   document.getElementById("gacha-hint").textContent =
     tickets > 0 ? `チケット残り ${tickets} 枚` : "チケットがありません。単語学習で3問以上正解すると1枚もらえます。";
@@ -121,7 +115,7 @@ async function ensureUserProfile(user, nicknameInput = "") {
       clears: 0,
       equippedTheme: "default",
       equippedTitle: "見習い単語ハンター",
-      ownedItems: ["default"]
+      ownedItems: [...STARTER_ITEM_IDS]
     };
     await setDoc(ref, defaultProfile);
     userProfile = defaultProfile;
@@ -139,11 +133,12 @@ async function loadMasterData() {
   const wordsSnap = await getDocs(collection(db, "words"));
   wordsCache = wordsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+  // UIアイテムは ui-items.js の定義を正とし、Firestore分は同じ id を上書き＋追加分をマージ
   const itemsSnap = await getDocs(collection(db, "uiItems"));
-  uiItemsCache = itemsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  if (uiItemsCache.length === 0) {
-    uiItemsCache = [...DEFAULT_UI_ITEMS];
-  }
+  const firestoreItems = itemsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const byId = new Map(UI_ITEMS.map(i => [i.id, { ...i }]));
+  for (const fi of firestoreItems) byId.set(fi.id, { ...(byId.get(fi.id) || {}), ...fi });
+  uiItemsCache = [...byId.values()];
 
   const pendingSnap = await getDocs(collection(db, "wordRequests"));
   pendingRequests = pendingSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -168,7 +163,7 @@ function renderWordsList() {
 function renderInventory() {
   const container = document.getElementById("inventory-list");
   if (!container || !userProfile) return;
-  const owned = userProfile.ownedItems || ["default"];
+  const owned = userProfile.ownedItems || [...STARTER_ITEM_IDS];
   const itemsToShow = uiItemsCache.filter(item => owned.includes(item.id));
 
   if (itemsToShow.length === 0) {
@@ -399,6 +394,9 @@ window.startGame = function (mode) {
     }, 100);
   }
 
+  quitArmed = false;
+  const quitBtn = document.getElementById("btn-quit");
+  if (quitBtn) quitBtn.textContent = "← やめる";
   showScreen("game");
   renderQuestion();
 };
@@ -411,10 +409,26 @@ function leaveGame(tab) {
   switchTab(tab || "play");
 }
 
+// 「やめる」は2段階方式（ネイティブの confirm() は環境によって表示されず効かないことがあるため）
+// 1回押し：ボタンが「本当にやめる？」に変わる（3秒で元に戻る）／2回押し：実際にやめる
+let quitArmed = false;
+let quitArmTimer = null;
 window.quitGame = function () {
-  if (game && game.index < game.questions.length) {
-    if (!confirm("やめますか？ この回の記録は保存されません。")) return;
+  const inProgress = game && game.index < game.questions.length;
+  if (inProgress && !quitArmed) {
+    quitArmed = true;
+    const btn = document.getElementById("btn-quit");
+    if (btn) btn.textContent = "本当にやめる？（記録は保存されません）";
+    clearTimeout(quitArmTimer);
+    quitArmTimer = setTimeout(() => {
+      quitArmed = false;
+      const b = document.getElementById("btn-quit");
+      if (b) b.textContent = "← やめる";
+    }, 3000);
+    return;
   }
+  quitArmed = false;
+  clearTimeout(quitArmTimer);
   leaveGame("play");
 };
 
@@ -629,10 +643,10 @@ window.pullGacha = async function () {
   const btn = document.getElementById("btn-pull-gacha");
   btn.disabled = true; // 連打による二重消費を防ぐ
 
-  const pool = uiItemsCache.length > 0 ? uiItemsCache : DEFAULT_UI_ITEMS;
+  const pool = uiItemsCache;
   const picked = pool[Math.floor(Math.random() * pool.length)];
 
-  const owned = new Set(userProfile.ownedItems || ["default"]);
+  const owned = new Set(userProfile.ownedItems || STARTER_ITEM_IDS);
   const isDuplicate = owned.has(picked.id);
   owned.add(picked.id);
 
@@ -692,12 +706,22 @@ window.loadRankingAndBattle = async function () {
           `)
           .join("");
 
-    const battleSnap = await getDocs(query(collection(db, "battleScores"), orderBy("score", "desc"), limit(15)));
-    document.getElementById("battle-history-body").innerHTML = battleSnap.empty
+    const battleSnap = await getDocs(query(collection(db, "battleScores"), orderBy("score", "desc"), limit(100)));
+    // 対戦TOP15は同じ人を最高スコアの1件だけにする（スコア降順なので最初に出たものがその人の最高）
+    const seenUids = new Set();
+    const topBattles = [];
+    for (const docSnap of battleSnap.docs) {
+      const b = docSnap.data();
+      const key = b.uid || b.nickname || docSnap.id;
+      if (seenUids.has(key)) continue;
+      seenUids.add(key);
+      topBattles.push(b);
+      if (topBattles.length >= 15) break;
+    }
+    document.getElementById("battle-history-body").innerHTML = topBattles.length === 0
       ? `<tr><td colspan="4" class="empty">まだ対戦記録がありません</td></tr>`
-      : battleSnap.docs
-          .map(d => {
-            const b = d.data();
+      : topBattles
+          .map(b => {
             return `
               <tr class="${b.uid === currentUser?.uid ? "me" : ""}">
                 <td>${escapeHtml(b.nickname || "プレイヤー")}</td>
