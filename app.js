@@ -52,6 +52,12 @@ let pendingRequests = [];
 let uiItemsCache = [];
 let pendingNickname = ""; // 新規登録時の表示名（onAuthStateChanged側のプロフィール作成で使う）
 
+// 単語申請の承認・却下ができる管理者（Firebase Authのメールアドレスで判定）
+const ADMIN_EMAIL = "mei.kome.yh.1230@gmail.com";
+function isAdminUser() {
+  return !!currentUser && (currentUser.email || "").toLowerCase() === ADMIN_EMAIL;
+}
+
 /* ====================== 画面遷移 ====================== */
 
 const SCREENS = ["title", "login", "menu", "game"];
@@ -714,6 +720,10 @@ function renderPendingList() {
   const container = document.getElementById("pending-list");
   if (!container) return;
   document.getElementById("pending-count").textContent = pendingRequests.length;
+  if (!isAdminUser()) {
+    container.innerHTML = `<p class="muted">承認・却下は管理者のみが行えます。</p>`;
+    return;
+  }
   if (pendingRequests.length === 0) {
     container.innerHTML = `<p class="muted">承認待ちの申請はありません。</p>`;
     return;
@@ -771,6 +781,7 @@ window.addNewWord = async function () {
 };
 
 window.approveWordRequest = async function (id) {
+  if (!isAdminUser()) { alert("承認は管理者のみが行えます。"); return; }
   const req = pendingRequests.find(r => r.id === id);
   if (!req) return;
   try {
@@ -783,6 +794,7 @@ window.approveWordRequest = async function (id) {
 };
 
 window.rejectWordRequest = async function (id) {
+  if (!isAdminUser()) { alert("却下は管理者のみが行えます。"); return; }
   try {
     await deleteDoc(doc(db, "wordRequests", id));
     await loadMasterData();
