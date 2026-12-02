@@ -1,0 +1,296 @@
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --surface-alt: #eef2ff;
+  --text: #1e293b;
+  --muted: #64748b;
+  --accent: #4f46e5;
+  --accent-text: #ffffff;
+  --border: #cbd5e1;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --success-bg: rgba(22, 163, 74, 0.15);
+  --danger-bg: rgba(220, 38, 38, 0.15);
+  --radius: 14px;
+  --font: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+
+/* 着せ替えUIテーマ */
+body[data-theme="chalkboard"] {
+  --bg: #182c20;
+  --surface: #1f3a2a;
+  --surface-alt: #284936;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --accent: #facc15;
+  --accent-text: #14261b;
+  --border: #6ee7b7;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --font: "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", sans-serif;
+}
+
+body[data-theme="cyber"] {
+  --bg: #090d16;
+  --surface: #111827;
+  --surface-alt: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #06b6d4;
+  --accent-text: #041318;
+  --border: #22d3ee;
+  --success: #4ade80;
+  --danger: #f87171;
+}
+
+body[data-theme="washi"] {
+  --bg: #f6f1e7;
+  --surface: #fffdf8;
+  --surface-alt: #efe7d6;
+  --text: #2c241b;
+  --muted: #6e5f4f;
+  --accent: #b45309;
+  --accent-text: #fffbeb;
+  --border: #d6c7ad;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.container { max-width: 920px; margin: 0 auto; }
+
+h1, h2, h3 { line-height: 1.35; }
+
+.card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.row.start { justify-content: flex-start; }
+
+/* ---------- ボタン・入力 ---------- */
+button {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 16px;
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--surface-alt);
+  color: var(--text);
+  transition: transform 0.08s ease, opacity 0.2s ease, background 0.2s ease;
+}
+button:hover:not(:disabled) { transform: translateY(-1px); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+button.primary, button.active-tab {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+button.big { min-height: 56px; font-size: 18px; padding: 12px 28px; border-radius: 14px; }
+button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+button.link-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-weight: 400;
+  min-height: 36px;
+  padding: 6px 8px;
+}
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.field { display: block; margin-bottom: 12px; }
+.field > span { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.field > small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+input, select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px; /* 16px未満だとiPhoneで入力時に自動ズームされる */
+}
+
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.inline-form input { flex: 1 1 200px; width: auto; }
+.inline-form select { flex: 0 1 160px; width: auto; }
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+.badge.rarity-R { border-color: var(--accent); color: var(--accent); }
+.badge.rarity-SR { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.msg-ok { color: var(--success); font-weight: 700; }
+.msg-err { color: var(--danger); font-weight: 700; }
+.muted { color: var(--muted); font-size: 13px; }
+.hidden { display: none !important; }
+.empty { text-align: center; color: var(--muted); padding: 16px 0; }
+
+/* ---------- 画面（スクリーン）共通 ---------- */
+.screen { min-height: calc(100vh - 32px); min-height: calc(100dvh - 32px); }
+
+/* ---------- タイトル画面 ---------- */
+#screen-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 0;
+}
+.title-logo { font-size: clamp(48px, 14vw, 88px); font-weight: 900; letter-spacing: 0.04em; margin: 0; color: var(--accent); line-height: 1.1; }
+.title-sub { font-size: 18px; margin: 0; }
+.title-features { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 18px 0 28px; }
+.title-actions { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); }
+
+/* ---------- ログイン画面 ---------- */
+#screen-login {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+.auth-actions { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- メニュー（コントロールパネル） ---------- */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.stat-box {
+  background: var(--surface-alt);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+.stat-box.left { text-align: left; }
+.stat-box.equipped { border-color: var(--accent); }
+.stat-num { font-size: 22px; font-weight: 800; color: var(--accent); }
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0 -16px 16px;
+  padding: 8px 16px;
+  background: var(--bg);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { white-space: nowrap; flex: 0 0 auto; }
+
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-alt);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.mode-card h3 { margin: 0; font-size: 20px; }
+.mode-card p { margin: 0; flex: 1; }
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.table-wrap { overflow-x: auto; margin-top: 10px; -webkit-overflow-scrolling: touch; }
+.table-wrap.scroll-y { max-height: 360px; overflow-y: auto; }
+table { width: 100%; min-width: 420px; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--surface); font-size: 13px; color: var(--muted); }
+tr.me td { background: var(--surface-alt); }
+
+details.setup { background: var(--surface-alt); border-radius: 12px; padding: 12px 14px; }
+details.setup summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+
+/* ---------- ゲーム画面（独立・全画面） ---------- */
+#screen-game {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.game-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; }
+.game-top-right { display: flex; align-items: center; gap: 10px; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; color: var(--accent); }
+.progress { height: 10px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+.progress-bar { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+.game-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px 0; }
+.question { font-size: clamp(28px, 8vw, 40px); font-weight: 800; margin: 14px 0 6px; word-break: break-word; }
+#screen-game .choices { grid-template-columns: 1fr; }
+#screen-game .choices button { min-height: 58px; font-size: 17px; text-align: left; }
+#screen-game .inline-form input { font-size: 20px; min-height: 52px; }
+#screen-game .inline-form button { min-height: 52px; }
+
+button.correct, button.wrong { opacity: 1 !important; color: var(--text); }
+button.correct { background: var(--success-bg); border-color: var(--success); }
+button.wrong { background: var(--danger-bg); border-color: var(--danger); }
+
+@media (max-width: 600px) {
+  body { padding: 10px; }
+  .screen { min-height: calc(100vh - 20px); min-height: calc(100dvh - 20px); }
+  .tabs { margin: 0 -10px 12px; padding: 8px 10px; }
+  .card { padding: 14px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
