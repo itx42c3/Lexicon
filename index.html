@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lexicon - 英単語＆UI着せ替えバトル</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2ff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --accent-text: #ffffff;
+      --border: #cbd5e1;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --radius: 14px;
+      --font: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    }
+
+    /* 着せ替えUIテーマ */
+    body[data-theme="chalkboard"] {
+      --bg: #182c20;
+      --surface: #1f3a2a;
+      --surface-alt: #284936;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #facc15;
+      --accent-text: #14261b;
+      --border: #6ee7b7;
+      --font: "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", sans-serif;
+    }
+
+    body[data-theme="cyber"] {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #06b6d4;
+      --accent-text: #041318;
+      --border: #22d3ee;
+    }
+
+    body[data-theme="washi"] {
+      --bg: #f6f1e7;
+      --surface: #fffdf8;
+      --surface-alt: #efe7d6;
+      --text: #2c241b;
+      --muted: #6e5f4f;
+      --accent: #b45309;
+      --accent-text: #fffbeb;
+      --border: #d6c7ad;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--surface-alt);
+      color: var(--text);
+      transition: transform 0.08s ease, opacity 0.2s ease;
+    }
+
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    button.active-tab {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    input, select {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .stat-box {
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .msg-ok { color: var(--success); font-weight: 700; }
+    .msg-err { color: var(--danger); font-weight: 700; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body data-theme="default">
+  <div class="container">
+    <!-- ヘッダー -->
+    <div class="card">
+      <div class="row">
+        <div>
+          <h1 style="margin: 0; font-size: 24px;">Lexicon</h1>
+          <div class="muted">英単語学習 × UI着せ替えガチャ × スコア対戦</div>
+        </div>
+        <div id="user-header" class="hidden" style="text-align: right;">
+          <div>
+            <span id="badge-title" class="badge">見習い単語ハンター</span>
+            <strong id="disp-name">ユーザー</strong>
+          </div>
+          <div class="muted" id="disp-email"></div>
+          <button onclick="logoutUser()" style="margin-top: 6px; padding: 6px 10px; font-size: 12px;">ログアウト</button>
+        </div>
+      </div>
+
+      <div id="user-stats" class="stats-grid hidden">
+        <div class="stat-box">
+          <div class="muted">ガチャチケット</div>
+          <div class="stat-num" id="stat-tickets">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="muted">累計スコア</div>
+          <div class="stat-num" id="stat-score">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="muted">学習クリア数</div>
+          <div class="stat-num" id="stat-clears">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="muted">所持UIアイテム</div>
+          <div class="stat-num" id="stat-items">1</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ログイン / 新規登録エリア -->
+    <div id="auth-card" class="card">
+      <h2 style="margin-top: 0;">ログイン / アカウント作成</h2>
+      <p class="muted">
+        あらかじめ配るID（例：<code>user01@lexicon.local</code>）や、各自のメールアドレス＆パスワードでログイン・新規登録できます。
+      </p>
+      <div class="row" style="justify-content: flex-start; gap: 12px;">
+        <input type="text" id="auth-nickname" placeholder="表示名（例：こうめい）" />
+        <input type="email" id="auth-email" placeholder="メールアドレス" />
+        <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" />
+      </div>
+      <div class="row" style="justify-content: flex-start; margin-top: 12px; gap: 10px;">
+        <button class="primary" onclick="loginUser()">ログイン</button>
+        <button onclick="registerUser()">新規アカウント作成</button>
+      </div>
+      <div id="auth-message" style="margin-top: 10px;"></div>
+    </div>
+
+    <!-- メインアプリエリア -->
+    <div id="app-main" class="hidden">
+      <div class="tabs">
+        <button id="tab-study" class="active-tab" onclick="switchTab('study')">1. 単語学習</button>
+        <button id="tab-gacha" onclick="switchTab('gacha')">2. UIガチャ・着せ替え</button>
+        <button id="tab-battle" onclick="switchTab('battle')">3. スコア対戦</button>
+        <button id="tab-ranking" onclick="switchTab('ranking')">4. ランキング</button>
+        <button id="tab-manage" onclick="switchTab('manage')">5. 単語追加・初期設定</button>
+      </div>
+
+      <!-- 1. 単語学習 -->
+      <div id="panel-study" class="card">
+        <div class="row">
+          <h2 style="margin: 0;">単語学習セット（5問）</h2>
+          <button class="primary" onclick="startStudySession()">新しい5問を始める</button>
+        </div>
+        <p class="muted">選択問題とスペル入力を組み合わせて出題します。5問クリアで<strong>ガチャチケット +1</strong>を獲得！</p>
+        <div id="study-area" style="margin-top: 16px;">
+          <p class="muted">「新しい5問を始める」を押してスタートしてください。</p>
+        </div>
+      </div>
+
+      <!-- 2. UIガチャ・着せ替え -->
+      <div id="panel-gacha" class="card hidden">
+        <div class="row">
+          <h2 style="margin: 0;">UI着せ替えガチャ</h2>
+          <button class="primary" id="btn-pull-gacha" onclick="pullGacha()">チケット1枚でガチャを引く</button>
+        </div>
+        <div id="gacha-result" style="margin-top: 14px;"></div>
+
+        <h3 style="margin-top: 24px;">所持UIアイテム（クリックで装備）</h3>
+        <div id="inventory-list" class="choices"></div>
+      </div>
+
+      <!-- 3. スコア対戦 -->
+      <div id="panel-battle" class="card hidden">
+        <div class="row">
+          <h2 style="margin: 0;">スコア対戦（正答率 × 解答スピード）</h2>
+          <button class="primary" onclick="startBattleSession()">対戦チャレンジ開始（5問）</button>
+        </div>
+        <p class="muted">同じ5問を素早く正確に解いてスコアを競います。結果はランキングと対戦履歴に保存されます。</p>
+        <div id="battle-area" style="margin-top: 14px;"></div>
+
+        <h3 style="margin-top: 24px;">最近の対戦スコア記録</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>プレイヤー</th>
+              <th>スコア</th>
+              <th>正答数</th>
+              <th>タイム</th>
+            </tr>
+          </thead>
+          <tbody id="battle-history-body"></tbody>
+        </table>
+      </div>
+
+      <!-- 4. ランキング -->
+      <div id="panel-ranking" class="card hidden">
+        <div class="row">
+          <h2 style="margin: 0;">進行度ランキング</h2>
+          <button onclick="loadRankingAndBattle()">最新情報に更新</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>順位</th>
+              <th>プレイヤー</th>
+              <th>称号</th>
+              <th>累計スコア</th>
+              <th>クリア数</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-body"></tbody>
+        </table>
+      </div>
+
+      <!-- 5. 単語追加・初期設定 -->
+      <div id="panel-manage" class="card hidden">
+        <h2 style="margin-top: 0;">初期データ投入＆単語追加</h2>
+        <p class="muted">
+          初めて使うときや新しい単語・UIテーマを追加するときは、ここからFirestoreへ登録できます。
+        </p>
+        <div style="margin-bottom: 20px;">
+          <button onclick="seedInitialData()">サンプル単語＆UIテーマをFirestoreに登録</button>
+          <span id="seed-status" class="muted" style="margin-left: 8px;"></span>
+        </div>
+
+        <h3>新しい英単語を追加</h3>
+        <div class="row" style="justify-content: flex-start; gap: 10px;">
+          <input type="text" id="new-word-en" placeholder="英単語（例: resilient）" />
+          <input type="text" id="new-word-ja" placeholder="日本語訳（例: 回復力のある、打たれ強い）" />
+          <select id="new-word-mode">
+            <option value="choice">選択式向け</option>
+            <option value="spell">スペル入力向け</option>
+          </select>
+          <button class="primary" onclick="addNewWord()">単語を追加</button>
+        </div>
+        <div id="add-word-msg" style="margin-top: 10px;"></div>
+
+        <h3 style="margin-top: 24px;">登録済みの単語一覧（<span id="word-count">0</span>語）</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>英単語</th>
+              <th>日本語訳</th>
+              <th>形式</th>
+            </tr>
+          </thead>
+          <tbody id="words-list-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      collection,
+      getDocs,
+      addDoc,
+      query,
+      orderBy,
+      limit,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCGOpyLOeaSmRhNflIsx4KmZai_Dxw5MWw",
+      authDomain: "lexicon-88232.firebaseapp.com",
+      projectId: "lexicon-88232",
+      storageBucket: "lexicon-88232.firebasestorage.app",
+      messagingSenderId: "573933201878",
+      appId: "1:573933201878:web:dda18634fa60215f9edc77"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const DEFAULT_WORDS = [
+      { en: "abandon", ja: "見捨てる、放棄する", mode: "choice" },
+      { en: "capable", ja: "有能な、〜できる", mode: "choice" },
+      { en: "distinct", ja: "明確に異なる、はっきりと", mode: "spell" },
+      { en: "enhance", ja: "高める、強化する", mode: "choice" },
+      { en: "inevitable", ja: "避けられない、必然の", mode: "spell" },
+      { en: "maintain", ja: "維持する、主張する", mode: "choice" },
+      { en: "persuade", ja: "説得する", mode: "spell" },
+      { en: "reluctant", ja: "気が進まない、しぶしぶの", mode: "choice" },
+      { en: "sufficient", ja: "十分な", mode: "spell" },
+      { en: "versatile", ja: "多才な、用途の広い", mode: "choice" }
+    ];
+
+    const DEFAULT_UI_ITEMS = [
+      { id: "default", name: "スタンダード・ライト", type: "theme", theme: "default", title: "見習い単語ハンター", rarity: "N" },
+      { id: "washi", name: "京和紙テーマ", type: "theme", theme: "washi", title: "文豪の書斎", rarity: "R" },
+      { id: "chalkboard", name: "教室の黒板テーマ", type: "theme", theme: "chalkboard", title: "放課後の特訓生", rarity: "R" },
+      { id: "cyber", name: "サイバーネオンテーマ", type: "theme", theme: "cyber", title: "電脳ボキャブラリー", rarity: "SR" },
+      { id: "title_master", name: "称号：単語の達人", type: "title", theme: null, title: "単語の達人", rarity: "SR" }
+    ];
+
+    let currentUser = null;
+    let userProfile = null;
+    let wordsCache = [];
+    let uiItemsCache = [];
+
+    let studyQuestions = [];
+    let studyIndex = 0;
+    let studyCorrect = 0;
+
+    let battleQuestions = [];
+    let battleIndex = 0;
+    let battleCorrect = 0;
+    let battleStartTime = 0;
+
+    function applyEquippedUI(profile) {
+      const equippedTheme = profile?.equippedTheme || "default";
+      const equippedTitle = profile?.equippedTitle || "見習い単語ハンター";
+      document.body.setAttribute("data-theme", equippedTheme);
+      document.getElementById("badge-title").textContent = equippedTitle;
+    }
+
+    function renderProfileUI() {
+      if (!userProfile) return;
+      applyEquippedUI(userProfile);
+      document.getElementById("disp-name").textContent = userProfile.nickname || "プレイヤー";
+      document.getElementById("disp-email").textContent = currentUser?.email || "";
+      document.getElementById("stat-tickets").textContent = userProfile.tickets ?? 0;
+      document.getElementById("stat-score").textContent = userProfile.score ?? 0;
+      document.getElementById("stat-clears").textContent = userProfile.clears ?? 0;
+      document.getElementById("stat-items").textContent = (userProfile.ownedItems || ["default"]).length;
+      document.getElementById("btn-pull-gacha").disabled = (userProfile.tickets ?? 0) <= 0;
+      renderInventory();
+    }
+
+    async function ensureUserProfile(user, nicknameInput = "") {
+      const ref = doc(db, "users", user.uid);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        const defaultProfile = {
+          nickname: nicknameInput || user.email.split("@")[0],
+          email: user.email,
+          tickets: 2,
+          score: 0,
+          clears: 0,
+          equippedTheme: "default",
+          equippedTitle: "見習い単語ハンター",
+          ownedItems: ["default"]
+        };
+        await setDoc(ref, defaultProfile);
+        userProfile = defaultProfile;
+      } else {
+        userProfile = snap.data();
+        if (nicknameInput && !userProfile.nickname) {
+          userProfile.nickname = nicknameInput;
+          await updateDoc(ref, { nickname: nicknameInput });
+        }
+      }
+      renderProfileUI();
+    }
+
+    async function loadMasterData() {
+      const wordsSnap = await getDocs(collection(db, "words"));
+      wordsCache = wordsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      const itemsSnap = await getDocs(collection(db, "uiItems"));
+      uiItemsCache = itemsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (uiItemsCache.length === 0) {
+        uiItemsCache = [...DEFAULT_UI_ITEMS];
+      }
+
+      renderWordsList();
+      renderInventory();
+    }
+
+    function renderWordsList() {
+      const tbody = document.getElementById("words-list-body");
+      document.getElementById("word-count").textContent = wordsCache.length;
+      if (wordsCache.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="muted">まだ単語がありません。「初期設定」からサンプル単語を登録してください。</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = wordsCache
+        .map(w => `<tr><td><strong>${escapeHtml(w.en)}</strong></td><td>${escapeHtml(w.ja)}</td><td>${w.mode === "spell" ? "スペル" : "選択"}</td></tr>`)
+        .join("");
+    }
+
+    function renderInventory() {
+      const container = document.getElementById("inventory-list");
+      if (!container || !userProfile) return;
+      const owned = userProfile.ownedItems || ["default"];
+      const itemsToShow = uiItemsCache.filter(item => owned.includes(item.id));
+
+      if (itemsToShow.length === 0) {
+        container.innerHTML = `<div class="muted">所持アイテムがありません。</div>`;
+        return;
+      }
+
+      container.innerHTML = itemsToShow
+        .map(item => {
+          const isEquipped =
+            (item.type === "theme" && userProfile.equippedTheme === item.theme) ||
+            (item.type === "title" && userProfile.equippedTitle === item.title);
+          return `
+            <div class="stat-box" style="text-align: left;">
+              <div><span class="badge">${escapeHtml(item.rarity || "N")}</span> <strong>${escapeHtml(item.name)}</strong></div>
+              <div class="muted" style="margin: 6px 0;">${item.type === "theme" ? "画面テーマ" : "称号：" + escapeHtml(item.title)}</div>
+              <button onclick="equipItem('${escapeHtml(item.id)}')" ${isEquipped ? "disabled" : ""}>
+                ${isEquipped ? "装備中" : "装備する"}
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.equipItem = async function (itemId) {
+      if (!currentUser || !userProfile) return;
+      const item = uiItemsCache.find(i => i.id === itemId);
+      if (!item) return;
+
+      const updates = {};
+      if (item.type === "theme" && item.theme) {
+        updates.equippedTheme = item.theme;
+        userProfile.equippedTheme = item.theme;
+      }
+      if (item.type === "title" && item.title) {
+        updates.equippedTitle = item.title;
+        userProfile.equippedTitle = item.title;
+      }
+
+      await updateDoc(doc(db, "users", currentUser.uid), updates);
+      renderProfileUI();
+    };
+
+    window.loginUser = async function () {
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const nickname = document.getElementById("auth-nickname").value.trim();
+      const msg = document.getElementById("auth-message");
+      msg.textContent = "";
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        await ensureUserProfile(cred.user, nickname);
+      } catch (err) {
+        msg.innerHTML = `<span class="msg-err">ログイン失敗：${escapeHtml(err.message)}</span>`;
+      }
+    };
+
+    window.registerUser = async function () {
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const nickname = document.getElementById("auth-nickname").value.trim();
+      const msg = document.getElementById("auth-message");
+      msg.textContent = "";
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await ensureUserProfile(cred.user, nickname);
+        msg.innerHTML = `<span class="msg-ok">アカウントを作成しました！</span>`;
+      } catch (err) {
+        msg.innerHTML = `<span class="msg-err">登録失敗：${escapeHtml(err.message)}</span>`;
+      }
+    };
+
+    window.logoutUser = async function () {
+      await signOut(auth);
+    };
+
+    window.switchTab = function (tabName) {
+      const tabs = ["study", "gacha", "battle", "ranking", "manage"];
+      tabs.forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("active-tab", t === tabName);
+        document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tabName);
+      });
+      if (tabName === "ranking" || tabName === "battle") {
+        loadRankingAndBattle();
+      }
+    };
+
+    function pickQuestions(count = 5) {
+      const pool = wordsCache.length > 0 ? wordsCache : DEFAULT_WORDS;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, Math.min(count, shuffled.length)).map((w, idx) => {
+        const isSpell = idx >= 3 || w.mode === "spell";
+        const distractors = pool
+          .filter(x => x.en !== w.en)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3)
+          .map(x => x.ja);
+        const options = [...distractors, w.ja].sort(() => Math.random() - 0.5);
+        return { ...w, isSpell, options };
+      });
+    }
+
+    window.startStudySession = function () {
+      studyQuestions = pickQuestions(5);
+      studyIndex = 0;
+      studyCorrect = 0;
+      renderStudyQuestion();
+    };
+
+    function renderStudyQuestion() {
+      const area = document.getElementById("study-area");
+      if (studyIndex >= studyQuestions.length) {
+        finishStudySession();
+        return;
+      }
+      const q = studyQuestions[studyIndex];
+      let html = `
+        <div class="badge">第 ${studyIndex + 1} / ${studyQuestions.length} 問（${q.isSpell ? "スペル入力" : "4択"}）</div>
+        <h3 style="font-size: 22px; margin: 10px 0;">${q.isSpell ? escapeHtml(q.ja) : escapeHtml(q.en)}</h3>
+        <div class="muted">${q.isSpell ? "意味に合う英単語を入力してください" : "正しい日本語訳を選んでください"}</div>
+      `;
+
+      if (q.isSpell) {
+        html += `
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="spell-answer-input" placeholder="英単語を入力" onkeydown="if(event.key==='Enter') submitSpellStudy()" />
+            <button class="primary" onclick="submitSpellStudy()">解答する</button>
+          </div>
+          <div id="study-feedback" style="margin-top: 10px;"></div>
+        `;
+      } else {
+        html += `<div class="choices">`;
+        q.options.forEach(opt => {
+          html += `<button onclick="submitChoiceStudy('${escapeAttr(opt)}')">${escapeHtml(opt)}</button>`;
+        });
+        html += `</div><div id="study-feedback" style="margin-top: 10px;"></div>`;
+      }
+
+      area.innerHTML = html;
+      if (q.isSpell) {
+        document.getElementById("spell-answer-input")?.focus();
+      }
+    }
+
+    function advanceStudy(isRight, correctText) {
+      const fb = document.getElementById("study-feedback");
+      if (isRight) {
+        studyCorrect++;
+        fb.innerHTML = `<span class="msg-ok">正解！</span>`;
+      } else {
+        fb.innerHTML = `<span class="msg-err">不正解… 正解は「${escapeHtml(correctText)}」</span>`;
+      }
+      setTimeout(() => {
+        studyIndex++;
+        renderStudyQuestion();
+      }, 750);
+    }
+
+    window.submitChoiceStudy = function (chosen) {
+      const q = studyQuestions[studyIndex];
+      advanceStudy(chosen === q.ja, q.ja);
+    };
+
+    window.submitSpellStudy = function () {
+      const q = studyQuestions[studyIndex];
+      const val = (document.getElementById("spell-answer-input")?.value || "").trim().toLowerCase();
+      advanceStudy(val === q.en.toLowerCase(), q.en);
+    };
+
+    async function finishStudySession() {
+      const earnedTicket = studyCorrect >= 3 ? 1 : 0;
+      const gainedScore = studyCorrect * 50;
+      const nextTickets = (userProfile.tickets ?? 0) + earnedTicket;
+      const nextScore = (userProfile.score ?? 0) + gainedScore;
+      const nextClears = (userProfile.clears ?? 0) + 1;
+
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        tickets: nextTickets,
+        score: nextScore,
+        clears: nextClears
+      });
+
+      userProfile.tickets = nextTickets;
+      userProfile.score = nextScore;
+      userProfile.clears = nextClears;
+      renderProfileUI();
+
+      document.getElementById("study-area").innerHTML = `
+        <div class="stat-box" style="text-align: left;">
+          <h3 style="margin-top: 0;">学習完了！正解数：${studyCorrect} / ${studyQuestions.length}</h3>
+          <p>獲得スコア：<strong>+${gainedScore} pt</strong></p>
+          <p>${earnedTicket > 0 ? '<span class="msg-ok">ガチャチケットを 1枚 獲得しました！</span>' : '<span class="muted">3問以上正解でガチャチケットがもらえます。</span>'}</p>
+          <button class="primary" onclick="startStudySession()">もう一度挑戦する</button>
+        </div>
+      `;
+    }
+
+    window.pullGacha = async function () {
+      if (!currentUser || !userProfile || (userProfile.tickets ?? 0) <= 0) return;
+      const pool = uiItemsCache.length > 0 ? uiItemsCache : DEFAULT_UI_ITEMS;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+
+      const owned = new Set(userProfile.ownedItems || ["default"]);
+      const isDuplicate = owned.has(picked.id);
+      owned.add(picked.id);
+
+      const nextTickets = (userProfile.tickets ?? 0) - 1;
+      const bonusScore = isDuplicate ? 30 : 100;
+      const nextScore = (userProfile.score ?? 0) + bonusScore;
+
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        tickets: nextTickets,
+        score: nextScore,
+        ownedItems: Array.from(owned)
+      });
+
+      userProfile.tickets = nextTickets;
+      userProfile.score = nextScore;
+      userProfile.ownedItems = Array.from(owned);
+      renderProfileUI();
+
+      document.getElementById("gacha-result").innerHTML = `
+        <div class="stat-box" style="text-align: left;">
+          <span class="badge">${escapeHtml(picked.rarity || "N")}</span>
+          <h3 style="margin: 6px 0;">${escapeHtml(picked.name)}</h3>
+          <div>${isDuplicate ? `すでに所持済みのため、ボーナス <strong>+${bonusScore} pt</strong> に変換されました！` : `<span class="msg-ok">新しいUIアイテムを獲得！（+${bonusScore} pt）</span>`}</div>
+        </div>
+      `;
+    };
+
+    window.startBattleSession = function () {
+      battleQuestions = pickQuestions(5);
+      battleIndex = 0;
+      battleCorrect = 0;
+      battleStartTime = performance.now();
+      renderBattleQuestion();
+    };
+
+    function renderBattleQuestion() {
+      const area = document.getElementById("battle-area");
+      if (battleIndex >= battleQuestions.length) {
+        finishBattleSession();
+        return;
+      }
+      const q = battleQuestions[battleIndex];
+      let html = `
+        <div class="badge">対戦 第 ${battleIndex + 1} / ${battleQuestions.length} 問</div>
+        <h3 style="font-size: 22px; margin: 10px 0;">${q.isSpell ? escapeHtml(q.ja) : escapeHtml(q.en)}</h3>
+      `;
+      if (q.isSpell) {
+        html += `
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="battle-spell-input" placeholder="英単語を入力" onkeydown="if(event.key==='Enter') submitSpellBattle()" />
+            <button class="primary" onclick="submitSpellBattle()">解答</button>
+          </div>
+        `;
+      } else {
+        html += `<div class="choices">`;
+        q.options.forEach(opt => {
+          html += `<button onclick="submitChoiceBattle('${escapeAttr(opt)}')">${escapeHtml(opt)}</button>`;
+        });
+        html += `</div>`;
+      }
+      area.innerHTML = html;
+      if (q.isSpell) {
+        document.getElementById("battle-spell-input")?.focus();
+      }
+    }
+
+    function advanceBattle(isRight) {
+      if (isRight) battleCorrect++;
+      battleIndex++;
+      renderBattleQuestion();
+    }
+
+    window.submitChoiceBattle = function (chosen) {
+      advanceBattle(chosen === battleQuestions[battleIndex].ja);
+    };
+
+    window.submitSpellBattle = function () {
+      const val = (document.getElementById("battle-spell-input")?.value || "").trim().toLowerCase();
+      advanceBattle(val === battleQuestions[battleIndex].en.toLowerCase());
+    };
+
+    async function finishBattleSession() {
+      const elapsedSec = Math.max(1, (performance.now() - battleStartTime) / 1000);
+      const accuracy = battleCorrect / battleQuestions.length;
+      const speedFactor = Math.max(0.4, 2.0 - elapsedSec / 25);
+      const battleScore = Math.round(battleCorrect * 200 * accuracy * speedFactor);
+
+      await addDoc(collection(db, "battleScores"), {
+        uid: currentUser.uid,
+        nickname: userProfile.nickname || "プレイヤー",
+        score: battleScore,
+        correct: battleCorrect,
+        total: battleQuestions.length,
+        seconds: Number(elapsedSec.toFixed(1)),
+        createdAt: serverTimestamp()
+      });
+
+      const nextTotalScore = (userProfile.score ?? 0) + battleScore;
+      await updateDoc(doc(db, "users", currentUser.uid), { score: nextTotalScore });
+      userProfile.score = nextTotalScore;
+      renderProfileUI();
+
+      document.getElementById("battle-area").innerHTML = `
+        <div class="stat-box" style="text-align: left;">
+          <h3 style="margin-top: 0;">対戦スコア確定：${battleScore} pt</h3>
+          <div>正答数：${battleCorrect} / ${battleQuestions.length}（正答率 ${Math.round(accuracy * 100)}%）／ タイム：${elapsedSec.toFixed(1)}秒</div>
+          <button class="primary" style="margin-top: 10px;" onclick="startBattleSession()">もう一度対戦する</button>
+        </div>
+      `;
+      await loadRankingAndBattle();
+    }
+
+    window.loadRankingAndBattle = async function () {
+      const usersSnap = await getDocs(collection(db, "users"));
+      const usersList = usersSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+      const rankBody = document.getElementById("ranking-body");
+      rankBody.innerHTML = usersList
+        .map((u, i) => `
+          <tr>
+            <td><strong>#${i + 1}</strong></td>
+            <td>${escapeHtml(u.nickname || "プレイヤー")}</td>
+            <td><span class="badge">${escapeHtml(u.equippedTitle || "見習い単語ハンター")}</span></td>
+            <td><strong>${u.score ?? 0} pt</strong></td>
+            <td>${u.clears ?? 0} 回</td>
+          </tr>
+        `)
+        .join("");
+
+      const battleSnap = await getDocs(query(collection(db, "battleScores"), orderBy("score", "desc"), limit(15)));
+      const battleBody = document.getElementById("battle-history-body");
+      battleBody.innerHTML = battleSnap.docs
+        .map(d => {
+          const b = d.data();
+          return `
+            <tr>
+              <td>${escapeHtml(b.nickname || "プレイヤー")}</td>
+              <td><strong>${b.score ?? 0} pt</strong></td>
+              <td>${b.correct ?? 0} / ${b.total ?? 5}</td>
+              <td>${b.seconds ?? "-"} 秒</td>
+            </tr>
+          `;
+        })
+        .join("");
+    };
+
+    window.seedInitialData = async function () {
+      const statusEl = document.getElementById("seed-status");
+      statusEl.textContent = "登録中...";
+      try {
+        for (const w of DEFAULT_WORDS) {
+          await addDoc(collection(db, "words"), w);
+        }
+        for (const item of DEFAULT_UI_ITEMS) {
+          await setDoc(doc(db, "uiItems", item.id), item);
+        }
+        await loadMasterData();
+        statusEl.innerHTML = `<span class="msg-ok">サンプル単語（10語）とUIアイテムを登録しました！</span>`;
+      } catch (err) {
+        statusEl.innerHTML = `<span class="msg-err">登録エラー：${escapeHtml(err.message)}</span>`;
+      }
+    };
+
+    window.addNewWord = async function () {
+      const en = document.getElementById("new-word-en").value.trim();
+      const ja = document.getElementById("new-word-ja").value.trim();
+      const mode = document.getElementById("new-word-mode").value;
+      const msg = document.getElementById("add-word-msg");
+
+      if (!en || !ja) {
+        msg.innerHTML = `<span class="msg-err">英単語と日本語訳の両方を入力してください。</span>`;
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, "words"), { en, ja, mode });
+        document.getElementById("new-word-en").value = "";
+        document.getElementById("new-word-ja").value = "";
+        await loadMasterData();
+        msg.innerHTML = `<span class="msg-ok">「${escapeHtml(en)}」を追加しました！</span>`;
+      } catch (err) {
+        msg.innerHTML = `<span class="msg-err">追加失敗：${escapeHtml(err.message)}</span>`;
+      }
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? "").replace(/'/g, "\\'");
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        document.getElementById("auth-card").classList.add("hidden");
+        document.getElementById("app-main").classList.remove("hidden");
+        document.getElementById("user-header").classList.remove("hidden");
+        document.getElementById("user-stats").classList.remove("hidden");
+        await ensureUserProfile(user);
+        await loadMasterData();
+        await loadRankingAndBattle();
+      } else {
+        userProfile = null;
+        document.body.setAttribute("data-theme", "default");
+        document.getElementById("auth-card").classList.remove("hidden");
+        document.getElementById("app-main").classList.add("hidden");
+        document.getElementById("user-header").classList.add("hidden");
+        document.getElementById("user-stats").classList.add("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
