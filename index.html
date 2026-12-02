@@ -94,11 +94,19 @@
         </div>
       </div>
 
+      <div class="card">
+        <h2 style="margin-top: 0;">カスタマイズ</h2>
+        <h3>UIテーマ</h3>
+        <div id="custom-themes" class="choices"></div>
+        <h3 style="margin-top: 18px;">称号</h3>
+        <div id="custom-titles" class="choices"></div>
+      </div>
+
       <div class="tabs" role="tablist">
         <button id="tab-play" class="active-tab" onclick="switchTab('play')">プレイ</button>
-        <button id="tab-gacha" onclick="switchTab('gacha')">UIガチャ</button>
+        <button id="tab-gacha" onclick="switchTab('gacha')">ガチャ</button>
         <button id="tab-ranking" onclick="switchTab('ranking')">ランキング</button>
-        <button id="tab-manage" onclick="switchTab('manage')">単語追加</button>
+        <button id="tab-manage" onclick="switchTab('manage')">追加</button>
       </div>
 
       <!-- プレイ（モード選択） -->
@@ -127,9 +135,7 @@
         <div id="gacha-hint" class="muted" style="margin-top: 6px;"></div>
         <div id="gacha-result" role="status" aria-live="polite" style="margin-top: 14px;"></div>
 
-        <h3 style="margin-top: 24px;">所持UIアイテム</h3>
         <div class="muted">「装備する」を押すと画面の見た目がすぐ変わります。</div>
-        <div id="inventory-list" class="choices"></div>
       </div>
 
       <!-- ランキング -->

@@ -185,32 +185,29 @@ function renderWordsList() {
 }
 
 function renderInventory() {
-  const container = document.getElementById("inventory-list");
-  if (!container || !userProfile) return;
+  // カスタマイズはメニュー上部のカードに置き、テーマと称号を分けて並べる
+  const themesEl = document.getElementById("custom-themes");
+  const titlesEl = document.getElementById("custom-titles");
+  if (!themesEl || !titlesEl || !userProfile) return;
   const owned = [...new Set([...(userProfile.ownedItems || []), ...STARTER_ITEM_IDS])];
-  const itemsToShow = uiItemsCache.filter(item => owned.includes(item.id));
+  const ownedItems = uiItemsCache.filter(item => owned.includes(item.id));
 
-  if (itemsToShow.length === 0) {
-    container.innerHTML = `<div class="muted">所持アイテムがありません。</div>`;
-    return;
-  }
-
-  container.innerHTML = itemsToShow
-    .map(item => {
-      const isEquipped =
-        (item.type === "theme" && userProfile.equippedTheme === item.theme) ||
-        (item.type === "title" && userProfile.equippedTitle === item.title);
-      return `
-        <div class="stat-box left ${isEquipped ? "equipped" : ""}">
-          <div><span class="badge rarity-${escapeHtml(item.rarity || "N")}">${escapeHtml(item.rarity || "N")}</span> <strong>${escapeHtml(item.name)}</strong></div>
-          <div class="muted" style="margin: 6px 0;">${item.type === "theme" ? "画面テーマ" : "称号：" + escapeHtml(item.title)}</div>
-          <button onclick="equipItem('${escapeHtml(item.id)}')" ${isEquipped ? "disabled" : ""}>
-            ${isEquipped ? "装備中" : "装備する"}
-          </button>
-        </div>
-      `;
-    })
-    .join("");
+  const renderOne = item => {
+    const isEquipped =
+      (item.type === "theme" && userProfile.equippedTheme === item.theme) ||
+      (item.type === "title" && userProfile.equippedTitle === item.title);
+    return `
+      <div class="stat-box left ${isEquipped ? "equipped" : ""}">
+        <div><span class="badge rarity-${escapeHtml(item.rarity || "N")}">${escapeHtml(item.rarity || "N")}</span> <strong>${escapeHtml(item.name)}</strong></div>
+        <button onclick="equipItem('${escapeHtml(item.id)}')" ${isEquipped ? "disabled" : ""} style="margin-top: 6px;">
+          ${isEquipped ? "装備中" : "装備する"}
+        </button>
+      </div>`;
+  };
+  const themes = ownedItems.filter(i => i.type === "theme");
+  const titles = ownedItems.filter(i => i.type === "title");
+  themesEl.innerHTML = themes.length ? themes.map(renderOne).join("") : `<div class="muted">所持テーマがありません。</div>`;
+  titlesEl.innerHTML = titles.length ? titles.map(renderOne).join("") : `<div class="muted">所持称号がありません。</div>`;
 }
 
 window.equipItem = async function (itemId) {
