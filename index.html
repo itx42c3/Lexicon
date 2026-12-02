@@ -234,12 +234,13 @@
       </p>
       <div class="row" style="justify-content: flex-start; gap: 12px;">
         <input type="text" id="auth-nickname" placeholder="表示名（例：こうめい）" />
-        <input type="email" id="auth-email" placeholder="メールアドレス" />
-        <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" />
+        <input type="email" id="auth-email" placeholder="メールアドレス" onkeydown="if(event.key==='Enter') loginUser()" />
+        <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" onkeydown="if(event.key==='Enter') loginUser()" />
       </div>
       <div class="row" style="justify-content: flex-start; margin-top: 12px; gap: 10px;">
         <button class="primary" onclick="loginUser()">ログイン</button>
         <button onclick="registerUser()">新規アカウント作成</button>
+        <button onclick="resetPassword()">パスワード再設定</button>
       </div>
       <div id="auth-message" style="margin-top: 10px;"></div>
     </div>
@@ -366,7 +367,9 @@
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
       signOut,
-      onAuthStateChanged
+      onAuthStateChanged,
+      sendPasswordResetEmail,
+      sendEmailVerification
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore,
@@ -425,6 +428,7 @@
     let studyQuestions = [];
     let studyIndex = 0;
     let studyCorrect = 0;
+    let studyLocked = false;
 
     let battleQuestions = [];
     let battleIndex = 0;
@@ -457,7 +461,6 @@
       if (!snap.exists()) {
         const defaultProfile = {
           nickname: nicknameInput || user.email.split("@")[0],
-          email: user.email,
           tickets: 2,
           score: 0,
           clears: 0,
@@ -551,6 +554,28 @@
       renderProfileUI();
     };
 
+    function authErrorMessage(err) {
+      const code = err?.code || "";
+      switch (code) {
+        case "auth/invalid-email":
+          return "メールアドレスの形式が正しくありません";
+        case "auth/user-not-found":
+        case "auth/invalid-credential":
+        case "auth/wrong-password":
+          return "メールアドレスまたはパスワードが違います";
+        case "auth/email-already-in-use":
+          return "このメールアドレスは既に登録されています";
+        case "auth/weak-password":
+          return "パスワードは6文字以上にしてください";
+        case "auth/too-many-requests":
+          return "試行回数が多すぎます。しばらく待ってから再度お試しください";
+        case "auth/network-request-failed":
+          return "ネットワークエラーが発生しました";
+        default:
+          return err.message;
+      }
+    }
+
     window.loginUser = async function () {
       const email = document.getElementById("auth-email").value.trim();
       const password = document.getElementById("auth-password").value;
@@ -558,11 +583,16 @@
       const msg = document.getElementById("auth-message");
       msg.textContent = "";
 
+      if (!email || !password) {
+        msg.innerHTML = `<span class="msg-err">メールアドレスとパスワードを入力してください。</span>`;
+        return;
+      }
+
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
         await ensureUserProfile(cred.user, nickname);
       } catch (err) {
-        msg.innerHTML = `<span class="msg-err">ログイン失敗：${escapeHtml(err.message)}</span>`;
+        msg.innerHTML = `<span class="msg-err">ログイン失敗：${escapeHtml(authErrorMessage(err))}</span>`;
       }
     };
 
@@ -573,12 +603,34 @@
       const msg = document.getElementById("auth-message");
       msg.textContent = "";
 
+      if (!email || !password) {
+        msg.innerHTML = `<span class="msg-err">メールアドレスとパスワードを入力してください。</span>`;
+        return;
+      }
+
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await ensureUserProfile(cred.user, nickname);
+        try { await sendEmailVerification(cred.user); } catch (e) {}
         msg.innerHTML = `<span class="msg-ok">アカウントを作成しました！</span>`;
       } catch (err) {
-        msg.innerHTML = `<span class="msg-err">登録失敗：${escapeHtml(err.message)}</span>`;
+        msg.innerHTML = `<span class="msg-err">登録失敗：${escapeHtml(authErrorMessage(err))}</span>`;
+      }
+    };
+
+    window.resetPassword = async function () {
+      const email = document.getElementById("auth-email").value.trim();
+      const msg = document.getElementById("auth-message");
+      msg.textContent = "";
+      if (!email) {
+        msg.innerHTML = `<span class="msg-err">パスワード再設定にはメールアドレスを入力してください。</span>`;
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        msg.innerHTML = `<span class="msg-ok">パスワード再設定メールを送信しました。</span>`;
+      } catch (err) {
+        msg.innerHTML = `<span class="msg-err">${escapeHtml(authErrorMessage(err))}</span>`;
       }
     };
 
@@ -620,6 +672,7 @@
     };
 
     function renderStudyQuestion() {
+      studyLocked = false;
       const area = document.getElementById("study-area");
       if (studyIndex >= studyQuestions.length) {
         finishStudySession();
@@ -642,8 +695,8 @@
         `;
       } else {
         html += `<div class="choices">`;
-        q.options.forEach(opt => {
-          html += `<button onclick="submitChoiceStudy('${escapeAttr(opt)}')">${escapeHtml(opt)}</button>`;
+        q.options.forEach((opt, optIdx) => {
+          html += `<button onclick="submitChoiceStudy(${optIdx})">${escapeHtml(opt)}</button>`;
         });
         html += `</div><div id="study-feedback" style="margin-top: 10px;"></div>`;
       }
@@ -655,6 +708,8 @@
     }
 
     function advanceStudy(isRight, correctText) {
+      if (studyLocked) return;
+      studyLocked = true;
       const fb = document.getElementById("study-feedback");
       if (isRight) {
         studyCorrect++;
@@ -668,9 +723,9 @@
       }, 750);
     }
 
-    window.submitChoiceStudy = function (chosen) {
+    window.submitChoiceStudy = function (optIdx) {
       const q = studyQuestions[studyIndex];
-      advanceStudy(chosen === q.ja, q.ja);
+      advanceStudy(q.options[optIdx] === q.ja, q.ja);
     };
 
     window.submitSpellStudy = function () {
@@ -768,8 +823,8 @@
         `;
       } else {
         html += `<div class="choices">`;
-        q.options.forEach(opt => {
-          html += `<button onclick="submitChoiceBattle('${escapeAttr(opt)}')">${escapeHtml(opt)}</button>`;
+        q.options.forEach((opt, optIdx) => {
+          html += `<button onclick="submitChoiceBattle(${optIdx})">${escapeHtml(opt)}</button>`;
         });
         html += `</div>`;
       }
@@ -785,8 +840,8 @@
       renderBattleQuestion();
     }
 
-    window.submitChoiceBattle = function (chosen) {
-      advanceBattle(chosen === battleQuestions[battleIndex].ja);
+    window.submitChoiceBattle = function (optIdx) {
+      advanceBattle(battleQuestions[battleIndex].options[optIdx] === battleQuestions[battleIndex].ja);
     };
 
     window.submitSpellBattle = function () {
@@ -865,14 +920,18 @@
       const statusEl = document.getElementById("seed-status");
       statusEl.textContent = "登録中...";
       try {
+        const existing = new Set(wordsCache.map(w => (w.en || "").toLowerCase()));
+        let skipped = 0;
         for (const w of DEFAULT_WORDS) {
+          if (existing.has((w.en || "").toLowerCase())) { skipped++; continue; }
           await addDoc(collection(db, "words"), w);
+          existing.add((w.en || "").toLowerCase());
         }
         for (const item of DEFAULT_UI_ITEMS) {
           await setDoc(doc(db, "uiItems", item.id), item);
         }
         await loadMasterData();
-        statusEl.innerHTML = `<span class="msg-ok">サンプル単語（10語）とUIアイテムを登録しました！</span>`;
+        statusEl.innerHTML = `<span class="msg-ok">サンプル単語（10語）とUIアイテムを登録しました！${skipped > 0 ? "（" + skipped + "語は登録済みのためスキップしました）" : ""}</span>`;
       } catch (err) {
         statusEl.innerHTML = `<span class="msg-err">登録エラー：${escapeHtml(err.message)}</span>`;
       }
