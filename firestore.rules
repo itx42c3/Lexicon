@@ -1,6 +1,10 @@
 rules_version = '2';
 // Lexicon 用サンプルルール。使うには Firebase コンソール > Firestore Database > ルール に貼り付けて公開してください（このファイルを置くだけでは反映されません）。
 service cloud.firestore {
+  // 単語申請の承認・却下と、words への直接登録は管理者のみ
+  function isAdmin() {
+    return request.auth != null && request.auth.token.email == "mei.kome.yh.1230@gmail.com";
+  }
   match /databases/{database}/documents {
     match /users/{userId} {
       allow read: if request.auth != null;
@@ -9,12 +13,23 @@ service cloud.firestore {
     }
     match /words/{docId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
+      allow create: if isAdmin();
       allow update, delete: if false;
+    }
+    match /wordRequests/{docId} {
+      // 単語の追加申請。申請はログイン中ユーザー全員可、削除（承認・却下に伴うもの）は管理者のみ。
+      allow read, create: if request.auth != null;
+      allow update, delete: if isAdmin();
     }
     match /uiItems/{docId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      // 追加・変更は管理者の承認フローからのみ（承認時に app が書き込む）
+      allow write: if isAdmin();
+    }
+    match /uiItemRequests/{docId} {
+      // UIテーマ・称号の追加申請。申請はログイン中ユーザー全員可、削除（承認・却下に伴うもの）は管理者のみ。
+      allow read, create: if request.auth != null;
+      allow update, delete: if isAdmin();
     }
     match /battleScores/{docId} {
       allow read: if request.auth != null;
