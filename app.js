@@ -163,6 +163,9 @@ function applyEquippedUI(profile) {
 
 function renderProfileUI() {
   if (!userProfile) return;
+  // 「管理」タブは管理者アカウントのときだけ表示する（非管理者には一切見せない）
+  const adminTabBtn = document.getElementById("tab-admin");
+  if (adminTabBtn) adminTabBtn.classList.toggle("hidden", !isAdminUser());
   applyEquippedUI(userProfile);
   const tickets = userProfile.tickets ?? 0;
   document.getElementById("disp-name").textContent = userProfile.nickname || "プレイヤー";
@@ -445,7 +448,9 @@ window.switchTab = function (tabName) {
     openGacha();
     return;
   }
-  const tabs = ["play", "ranking", "manage"];
+  // 「管理」パネルは管理者のみ。ボタンを隠すだけでなく、遷移自体も弾く
+  if (tabName === "admin" && !isAdminUser()) tabName = "play";
+  const tabs = ["play", "ranking", "manage", "admin"];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     btn.classList.toggle("active-tab", t === tabName);
@@ -473,12 +478,21 @@ window.backFromGacha = function () {
   showScreen("menu");
 };
 
-// 現在開催中の期間限定ガチャ（有効かつ期間内）を返す。なければ null
+// 現在開催中の期間限定ガチャ（期間内）を返す。なければ null
+// ※ enabled は旧形式データとの互換のためだけに残している（enabled: false の旧イベントは
+//   引き続き無効扱い）。新規設定では保存せず、実施期間のみで判定する。
 function activeGachaEvent(now = new Date()) {
   return gachaEventsCache.find(ev =>
     ev.enabled !== false && ev.startAt && ev.endAt &&
     new Date(ev.startAt) <= now && now <= new Date(ev.endAt)
   ) || null;
+}
+
+// イベントに設定された特別テーマ（1ガチャにつき1つ）を返す。
+// specialThemeId が無い旧形式データや、対象アイテムが見つからない場合は null
+function specialThemeForEvent(ev) {
+  if (!ev?.specialThemeId) return null;
+  return uiItemsCache.find(i => i.id === ev.specialThemeId && i.limitedOnly) || null;
 }
 
 function renderGachaScreen() {
@@ -490,6 +504,11 @@ function renderGachaScreen() {
     document.getElementById("limited-gacha-name").textContent = ev.name || "期間限定ガチャ";
     document.getElementById("limited-gacha-period").textContent =
       `${new Date(ev.startAt).toLocaleString()} 〜 ${new Date(ev.endAt).toLocaleString()}`;
+    const specialEl = document.getElementById("limited-gacha-special");
+    if (specialEl) {
+      const sp = specialThemeForEvent(ev);
+      specialEl.textContent = sp ? `特別テーマ（1%で排出）：${sp.name}` : "";
+    }
   }
   const tickets = userProfile?.tickets ?? 0;
   const b1 = document.getElementById("btn-pull-limited");
@@ -891,12 +910,17 @@ function showRewardToast(granted) {
 
 // 排出プール設計:
 //   通常ガチャ … uiItems のうち limitedOnly（限定専用）と rewardOnly（行動報酬）を除いた全アイテムから均等抽選
-//   限定ガチャ … 通常プールに加え、1%の確率で特別テーマ（limitedOnly）枠が当選し、
-//                 特別テーマの中から均等に1つ排出される（残り99%は通常プールから抽選）
+//   限定ガチャ … 通常プールに加え、1%の確率で特別テーマ枠が当選し、そのガチャに設定された
+//                 特別テーマ（specialThemeId、1ガチャにつき1つ）が排出される（残り99%は通常プールから抽選）。
+//                 specialThemeId が無い旧形式のイベントでは、従来どおり特別テーマ3種からランダムに排出する。
 function drawGachaItem(limited) {
-  const specials = uiItemsCache.filter(i => i.limitedOnly);
-  if (limited && specials.length > 0 && Math.random() < 0.01) {
-    return { item: specials[Math.floor(Math.random() * specials.length)], special: true };
+  if (limited && Math.random() < 0.01) {
+    const designated = specialThemeForEvent(activeGachaEvent());
+    if (designated) return { item: designated, special: true };
+    const specials = uiItemsCache.filter(i => i.limitedOnly);
+    if (specials.length > 0) {
+      return { item: specials[Math.floor(Math.random() * specials.length)], special: true };
+    }
   }
   const pool = uiItemsCache.filter(i => !i.limitedOnly && !i.rewardOnly);
   if (pool.length === 0) return { item: null, special: false };
@@ -1148,9 +1172,9 @@ window.saveGachaEvent = async function () {
   const name = document.getElementById("event-name").value.trim();
   const start = document.getElementById("event-start").value;
   const end = document.getElementById("event-end").value;
-  const enabled = document.getElementById("event-enabled").checked;
-  if (!name || !start || !end) {
-    msg.innerHTML = `<span class="msg-err">名前・開始・終了をすべて入力してください。</span>`;
+  const specialThemeId = document.getElementById("event-special-theme").value;
+  if (!name || !start || !end || !specialThemeId) {
+    msg.innerHTML = `<span class="msg-err">ガチャ名・開始・終了・特別テーマをすべて入力してください。</span>`;
     return;
   }
   if (new Date(start) >= new Date(end)) {
@@ -1162,7 +1186,7 @@ window.saveGachaEvent = async function () {
       name,
       startAt: new Date(start).toISOString(),
       endAt: new Date(end).toISOString(),
-      enabled,
+      specialThemeId,
       createdAt: serverTimestamp()
     });
     msg.innerHTML = `<span class="msg-ok">限定ガチャ「${escapeHtml(name)}」を保存しました。</span>`;
@@ -1183,6 +1207,16 @@ window.deleteGachaEvent = async function (id) {
 };
 
 function renderGachaEventList() {
+  // 特別テーマの選択肢は limitedOnly の特別テーマ定義から生成する（1ガチャにつき1つだけ選択）
+  const select = document.getElementById("event-special-theme");
+  if (select) {
+    const specials = uiItemsCache.filter(i => i.limitedOnly);
+    const current = select.value;
+    select.innerHTML = specials
+      .map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`)
+      .join("");
+    if (specials.some(i => i.id === current)) select.value = current;
+  }
   const el = document.getElementById("gacha-event-list");
   if (!el) return;
   if (!isAdminUser()) {
@@ -1193,16 +1227,20 @@ function renderGachaEventList() {
     el.innerHTML = `<li class="item-empty">限定ガチャは未設定です。</li>`;
     return;
   }
-  el.innerHTML = gachaEventsCache.map(ev => `
+  el.innerHTML = gachaEventsCache.map(ev => {
+    const sp = specialThemeForEvent(ev);
+    const spLabel = sp ? escapeHtml(sp.name) : "未設定（特別テーマ3種からランダム排出）";
+    return `
     <li class="item">
       <div class="item-main">
         <strong>${escapeHtml(ev.name || "期間限定ガチャ")}</strong>
-        <div class="muted">${ev.startAt ? new Date(ev.startAt).toLocaleString() : "?"} 〜 ${ev.endAt ? new Date(ev.endAt).toLocaleString() : "?"}／${ev.enabled === false ? "無効" : "有効"}</div>
+        <div class="muted">${ev.startAt ? new Date(ev.startAt).toLocaleString() : "?"} 〜 ${ev.endAt ? new Date(ev.endAt).toLocaleString() : "?"}／特別テーマ：${spLabel}${ev.enabled === false ? "／無効（旧形式の設定）" : ""}</div>
       </div>
       <div class="item-actions">
         <button class="small" onclick="deleteGachaEvent('${ev.id}')">削除</button>
       </div>
-    </li>`).join("");
+    </li>`;
+  }).join("");
 }
 
 // 色ピッカーのプレビュー連動
