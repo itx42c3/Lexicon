@@ -1,22 +1,10 @@
-// ホーム：遊び方を選ぶ。次の目標とガチャの状況もここで分かる
-import { state, ownedIds, folderWords, prefs } from "../state.js";
-import { activeGachaEvent } from "../logic.js";
+// ホーム：遊び方を選ぶ
+import { state, folderWords, prefs } from "../state.js";
 import { nameBand, titleBand } from "../theme.js";
 import { $, esc, fmt, onActions, setSegment } from "../ui.js";
 import { startGame } from "./game.js";
 
 const COUNTS = [["5", "5問"], ["10", "10問"], ["15", "15問"], ["20", "20問"], ["0", "全部"]];
-const KIND = { clears: ["クリア", "回"], score: ["累計スコア", "pt"], battles: ["対戦", "回"] };
-
-// まだ持っていない行動報酬のうち、達成に一番近いもの
-function nextGoal() {
-  const owned = ownedIds();
-  return state.items
-    .filter(i => i.rewardOnly && i.reward && !owned.has(i.id))
-    .map(i => ({ item: i, now: state.profile[i.reward.kind] ?? 0 }))
-    .sort((a, b) => b.now / b.item.reward.threshold - a.now / a.item.reward.threshold)[0];
-}
-
 function mount(root) {
   root.innerHTML = `
     <header class="hello"></header>
@@ -36,6 +24,14 @@ function mount(root) {
       <button class="btn" data-action="battle" data-play>対戦する</button>
     </section>
 
+    <a class="panel link-row" href="#/training">
+      <div>
+        <h2>定期考査対策</h2>
+        <p class="muted">長文の穴埋めと例文の並び替え。ひとりでも、最大4人の対戦でも。</p>
+      </div>
+      <span class="chevron" aria-hidden="true">›</span>
+    </a>
+
     <section class="panel">
       <h2>システム英単語</h2>
       <p class="muted">フォルダを選んで出題。正答率60%以上でチケットが1枚もらえます。</p>
@@ -44,10 +40,7 @@ function mount(root) {
         ${COUNTS.map(([v, l]) => `<button type="button" data-seg="count" data-value="${v}" data-action="count">${l}</button>`).join("")}
       </div>
       <button class="btn btn-block" data-action="system" id="home-system">このフォルダで始める</button>
-    </section>
-
-    <a class="panel link-row" href="#/gacha" id="home-gacha"></a>
-    <a class="panel link-row" href="#/me" id="home-goal"></a>`;
+    </section>`;
 
   let count = prefs.get("count", "5");
   setSegment(root, "count", count);
@@ -79,7 +72,7 @@ function update(root) {
   notice.hidden = ready && hasWords;
   notice.innerHTML = state.master === "loading" ? "単語を読み込んでいます…"
     : state.master === "error" ? "データを読み込めませんでした。ページを再読み込みしてください。"
-    : `出題できる単語がまだありません。<a href="#/words">単語帳</a>から追加を申請してください。`;
+    : `出題できる単語がまだありません。<a href="#/me">マイページ</a>の「申請」から追加できます。`;
   root.querySelectorAll("[data-play]").forEach(b => { b.disabled = !ready || !hasWords; });
 
   const select = $("#home-folder", root);
@@ -91,30 +84,6 @@ function update(root) {
   if (playable.some(f => f.id === chosen)) select.value = chosen;
   select.disabled = !playable.length;
   $("#home-system", root).disabled = !playable.length;
-
-  const event = activeGachaEvent(state.events);
-  const tickets = p.tickets ?? 0;
-  $("#home-gacha", root).innerHTML = `
-    <div>
-      <h2>ガチャ ${event ? `<span class="tag tag-hot">限定開催中</span>` : ""}</h2>
-      <p class="muted">${tickets ? `チケットが ${fmt(tickets)} 枚あります。` : "チケットは単語学習で集められます。"}</p>
-    </div>
-    <span class="chevron" aria-hidden="true">›</span>`;
-
-  const goal = ready && nextGoal();
-  const goalEl = $("#home-goal", root);
-  goalEl.hidden = !goal;
-  if (goal) {
-    const { threshold, kind } = goal.item.reward;
-    const [label, unit] = KIND[kind] || ["", ""];
-    goalEl.innerHTML = `
-      <div class="grow">
-        <h2>次の称号「${esc(goal.item.title)}」</h2>
-        <p class="muted">${label}あと ${fmt(Math.max(0, threshold - goal.now))}${unit}</p>
-        <progress max="${threshold}" value="${Math.min(goal.now, threshold)}"></progress>
-      </div>
-      <span class="chevron" aria-hidden="true">›</span>`;
-  }
 }
 
 export default { mount, update };

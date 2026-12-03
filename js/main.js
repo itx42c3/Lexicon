@@ -3,7 +3,7 @@ import { auth, onAuthStateChanged } from "./firebase.js";
 import { state, subscribe, emit, isAdmin } from "./state.js";
 import { ensureProfile, loadMaster, grantMilestones } from "./data.js";
 import { applyTheme, resetTheme } from "./theme.js";
-import { $, $$, icon, fmt, toast } from "./ui.js";
+import { $, $$, icon, fmt, toast, confirmDialog } from "./ui.js";
 import authView, { takePendingNickname } from "./views/auth.js";
 import homeView from "./views/home.js";
 import gameView, { session, requestLeave, endSession } from "./views/game.js";
@@ -12,6 +12,7 @@ import rankingView from "./views/ranking.js";
 import wordsView from "./views/words.js";
 import meView from "./views/me.js";
 import adminView from "./views/admin.js";
+import trainingView from "./views/training.js";
 
 const ROUTES = {
   home: { view: homeView, label: "ホーム" },
@@ -20,6 +21,7 @@ const ROUTES = {
   words: { view: wordsView, label: "単語帳" },
   me: { view: meView, label: "マイページ" },
   admin: { view: adminView, label: "管理", adminOnly: true },
+  training: { view: trainingView, label: "定期考査対策", hidden: true, tab: "home" },
   play: { view: gameView, label: "プレイ中", hidden: true }
 };
 
@@ -34,6 +36,8 @@ nav.innerHTML = `<div class="brand">Lexicon</div>` + Object.entries(ROUTES)
   .join("");
 
 function routeName() {
+  // 対戦の招待リンク（?room=XXXXX）から開いたら定期考査対策へ
+  if (new URLSearchParams(location.search).has("room")) return "training";
   const name = location.hash.replace(/^#\//, "");
   const route = ROUTES[name];
   if (!route || (route.adminOnly && !isAdmin())) return "home";
@@ -73,7 +77,7 @@ function refreshChrome() {
   const pending = state.wordRequests.length + state.uiRequests.length;
   $$("a[data-route]", nav).forEach(a => {
     const name = a.dataset.route;
-    a.setAttribute("aria-current", name === current?.name ? "page" : "false");
+    a.setAttribute("aria-current", name === (ROUTES[current?.name]?.tab || current?.name) ? "page" : "false");
     if (ROUTES[name].adminOnly) a.hidden = !admin;
     const badge = $(".nav-badge", a);
     const count = name === "admin" ? pending : name === "gacha" ? state.profile?.tickets ?? 0 : 0;
@@ -99,12 +103,25 @@ window.addEventListener("hashchange", async () => {
     if (await requestLeave()) location.hash = target;
     return;
   }
+  // 定期考査対策の対戦中・プレイ中も同じように確認する
+  const warning = current && location.hash !== `#/${current.name}` && current.view.guard?.();
+  if (warning) {
+    const target = location.hash;
+    const leaving = current;
+    history.replaceState(null, "", `#/${leaving.name}`);
+    if (await confirmDialog({ ...warning, cancel: "続ける", danger: true }) && current === leaving) {
+      leaving.view.unmount();
+      current = null;
+      location.hash = target;
+    }
+    return;
+  }
   if (current?.name === "play" && location.hash !== "#/play") endSession();
   render();
 });
 
 window.addEventListener("beforeunload", e => {
-  if (session() && !session().finished) e.preventDefault();
+  if ((session() && !session().finished) || current?.view.guard?.()) e.preventDefault();
 });
 
 $("#top-ticket-link").insertAdjacentHTML("afterbegin", icon("ticket"));

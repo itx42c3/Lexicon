@@ -1,11 +1,11 @@
-// マイページ：着せ替え・称号、UIの申請、アカウント設定
+// マイページ：着せ替え・称号、単語とデザインの申請、アカウント設定
 import {
   auth, signOut, updatePassword, updateEmail, verifyBeforeUpdateEmail,
   deleteUser, EmailAuthProvider, reauthenticateWithCredential
 } from "../firebase.js";
 import { state, ownedIds } from "../state.js";
 import { titleRarityOf } from "../logic.js";
-import { equip, requestUiItem, saveNickname, deleteProfileDoc } from "../data.js";
+import { equip, requestWord, requestUiItem, saveNickname, deleteProfileDoc } from "../data.js";
 import { nameBand, titleBand, bandColors } from "../theme.js";
 import { $, $$, esc, fmt, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
 import { authErrorMessage } from "./auth.js";
@@ -15,14 +15,13 @@ const COLOR_FIELDS = [
   ["bg", "背景", "#fff7ed"], ["surface", "パネル", "#ffffff"], ["text", "文字", "#1e293b"],
   ["muted", "サブ文字", "#64748b"], ["accent", "アクセント", "#ea580c"], ["border", "枠線", "#cbd5e1"]
 ];
-const REWARD_UNIT = { clears: ["クリア", "回"], score: ["累計", "pt"], battles: ["対戦", "回"] };
 
 function mount(root) {
   root.innerHTML = `
     <header class="hello" id="who"></header>
     <div class="segment tabs3" role="group" aria-label="マイページの内容">
       <button data-seg="tab" data-value="dress" data-action="tab">着せ替え</button>
-      <button data-seg="tab" data-value="request" data-action="tab">デザイン申請</button>
+      <button data-seg="tab" data-value="request" data-action="tab">申請</button>
       <button data-seg="tab" data-value="account" data-action="tab">アカウント</button>
     </div>
 
@@ -34,7 +33,19 @@ function mount(root) {
     </div>
 
     <div data-tab="request">
+      <form class="panel stack" id="word-req" novalidate>
+        <h2>英単語の追加</h2>
+        <label class="field">英単語<input name="en" autocapitalize="off" spellcheck="false" placeholder="resilient"></label>
+        <label class="field">日本語訳<input name="ja" placeholder="回復力のある"></label>
+        <label class="field">出題形式
+          <select name="mode"><option value="choice">選択式向け</option><option value="spell">スペル入力向け</option></select>
+        </label>
+        <button class="btn btn-primary">単語を申請</button>
+        <p class="muted">管理者が承認すると、出題と単語帳に反映されます。</p>
+        <p class="muted" id="pending-words" hidden></p>
+      </form>
       <form class="panel stack" id="req" novalidate>
+        <h2>テーマ・称号の追加</h2>
         <p class="muted">承認されると、ガチャの景品に追加されます。</p>
         <label class="field">種類<select name="type"><option value="theme">UIテーマ</option><option value="title">称号</option></select></label>
         <label class="field">名前<input name="itemName" placeholder="夕焼けテーマ"></label>
@@ -50,7 +61,7 @@ function mount(root) {
             <div class="preview-card"><strong>resilient</strong><span class="preview-muted">こんな見た目になります</span><span class="preview-btn">ボタン</span></div>
           </div>
         </div>
-        <button class="btn btn-primary">追加を申請</button>
+        <button class="btn btn-primary">デザインを申請</button>
       </form>
     </div>
 
@@ -81,6 +92,7 @@ function mount(root) {
       </section>
     </div>`;
 
+  mountWordForm(root);
   mountRequestForm(root);
   mountAccountForms(root);
   $("#nick", root).nickname.value = state.profile.nickname || "";
@@ -93,6 +105,25 @@ function mount(root) {
     },
     logout: el => busy(el, () => signOut(auth), "ログアウトできませんでした"),
     delete: el => deleteAccount(el, root)
+  });
+}
+
+function mountWordForm(root) {
+  const form = $("#word-req", root);
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const en = form.en.value.trim();
+    const ja = form.ja.value.trim();
+    if (!en || !ja) return toast("英単語と日本語訳の両方を入力してください。", "error");
+    const key = en.toLowerCase();
+    if (state.words.some(w => (w.en || "").toLowerCase() === key)) return toast(`「${en}」はすでに登録されています。`, "error");
+    if (state.wordRequests.some(w => (w.en || "").toLowerCase() === key)) return toast(`「${en}」はすでに申請中です。`, "error");
+    busy($("button", form), async () => {
+      await requestWord({ en, ja, mode: form.mode.value });
+      form.en.value = form.ja.value = "";
+      form.en.focus();
+      toast(`「${en}」の追加を申請しました。`);
+    }, "申請できませんでした");
   });
 }
 
@@ -231,38 +262,32 @@ function update(root) {
       <div><dt>アイテム</dt><dd>${owned.size}</dd></div>
     </dl>`;
 
-  // 持っていないものも並べて、集める目標が見えるようにする（限定品は入手後に表示）
-  const visible = state.items.filter(i => owned.has(i.id) || !i.limitedOnly);
-  const sorted = kind => visible.filter(i => i.type === kind).sort((a, b) => owned.has(b.id) - owned.has(a.id));
+  // 持っているものだけを表示する
+  const mine = kind => state.items.filter(i => i.type === kind && owned.has(i.id));
 
-  $("#themes", root).innerHTML = sorted("theme").map(i => {
-    const has = owned.has(i.id);
+  $("#themes", root).innerHTML = mine("theme").map(i => {
     const on = p.equippedTheme === i.theme;
     const c = bandColors(i.theme);
     return `
-      <button class="swatch ${on ? "on" : ""}" data-action="equip" data-id="${esc(i.id)}" ${has && !on ? "" : "disabled"}>
+      <button class="swatch ${on ? "on" : ""}" data-action="equip" data-id="${esc(i.id)}" ${on ? "disabled" : ""}>
         <span class="chip" style="background:${c.bg};color:${c.text};border-color:${c.accent}">Aa<i style="background:${c.accent}"></i></span>
         <span class="swatch-name">${esc(i.name)}</span>
-        <span class="muted">${esc(i.rarity || "N")} ${on ? "装備中" : has ? "タップで装備" : "ガチャで入手"}</span>
+        <span class="muted">${esc(i.rarity || "N")} ${on ? "装備中" : "タップで装備"}</span>
       </button>`;
   }).join("") || `<p class="muted">読み込み中…</p>`;
 
-  $("#titles", root).innerHTML = sorted("title").map(i => {
-    const has = owned.has(i.id);
+  $("#titles", root).innerHTML = mine("title").map(i => {
     const on = p.equippedTitle === i.title;
-    let hint = "";
-    if (!has && i.reward) {
-      const [label, unit] = REWARD_UNIT[i.reward.kind] || ["", ""];
-      hint = `<span class="muted">${label}${fmt(i.reward.threshold)}${unit}で獲得（現在${fmt(p[i.reward.kind])}）</span>
-        <progress max="${num(i.reward.threshold)}" value="${num(Math.min(p[i.reward.kind] ?? 0, i.reward.threshold))}"></progress>`;
-    } else if (!has) hint = `<span class="muted">ガチャで入手</span>`;
     return `
-      <li class="${has ? "" : "locked"}">
-        <span class="grow"><span class="tag rarity-${titleRarityOf(i)}">${titleRarityOf(i)}</span> <strong>${esc(i.title)}</strong>${hint}</span>
-        ${has ? `<button class="btn btn-small" data-action="equip" data-id="${esc(i.id)}" ${on ? "disabled" : ""}>${on ? "装備中" : "装備する"}</button>` : ""}
+      <li>
+        <span class="grow"><span class="tag rarity-${titleRarityOf(i)}">${titleRarityOf(i)}</span> <strong>${esc(i.title)}</strong></span>
+        <button class="btn btn-small" data-action="equip" data-id="${esc(i.id)}" ${on ? "disabled" : ""}>${on ? "装備中" : "装備する"}</button>
       </li>`;
   }).join("");
+
+  const pending = state.wordRequests.filter(r => r.requestedBy === state.user.uid);
+  $("#pending-words", root).hidden = !pending.length;
+  $("#pending-words", root).textContent = `承認待ちのあなたの申請：${pending.map(r => r.en).join("、")}`;
 }
-const num = v => Number(v) || 0;
 
 export default { mount, update };

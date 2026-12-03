@@ -1,0 +1,51 @@
+// Lesson 6 Section 2（Part 2 Advantages）
+window.LESSONS.push({
+  title: "Lesson 6 Section 2：Chat with Chatbots",
+  sections: [
+    { title: "Part 2　Advantages（強み）", chunks: [
+      ["I’ve heard", "私は聞いている", "Yumi"],
+      ["that generative AI systems", "生成AIシステムは"],
+      ["have brought about big changes", "大きな変化をもたらしたと"],
+      ["in the world,", "世界に"],
+      ["especially in services.", "とりわけサービス業で"],
+      ["Can you talk about that?", "それについて話してくれないか"],
+      ["Absolutely!", "もちろん", "Chat"],
+      ["I can offer translation services", "私は翻訳サービスを提供できる"],
+      ["to help you communicate", "あなたがコミュニケーションするのを手助けするために"],
+      ["across languages and cultures.", "言語や文化を越えて"],
+      ["I can also help writers", "私は書き手を手伝うこともできる"],
+      ["by generating ideas for stories and poems.", "物語や詩のアイデアを生成することで"],
+      ["Wow!", "わあ", "Yumi"],
+      ["You are so talented.", "あなたはとても才能がある"],
+      ["Are there any other areas", "何かほかの分野はあるか"],
+      ["where you can help?", "あなたが手助けできる"],
+      ["Sure,", "もちろん", "Chat"],
+      ["I can help companies", "私は企業を助けることができる"],
+      ["with customer support", "顧客サポートを"],
+      ["by answering questions and solving problems.", "質問に答えたり問題を解決したりすることで"],
+      ["And in education,", "そして教育では"],
+      ["I can support students", "私は学生たちを支援できる"],
+      ["in many ways.", "多くの方法で"],
+      ["Nice!", "すばらしい", "Yumi"],
+      ["What about helping me", "私を手伝うことについてはどうか"],
+      ["with my English?", "英語を"],
+      ["I can help you in various ways,", "私はいろいろな方法であなたを助けることができる", "Chat"],
+      ["such as finding grammatical mistakes", "たとえば文法的な間違いを見つけること"],
+      ["in your reports", "レポートの"],
+      ["or offering suggestions", "または提案をすること"],
+      ["to improve your essays.", "作文をより良いものにするために"],
+      ["However,", "しかし"],
+      ["you should not rely on me", "私を頼りにするべきではない"],
+      ["to do all the work for you.", "あなたのために課題を全部すると"], // 要確認（印刷の訳文が不自然）
+      ["It’s best", "一番だ"],
+      ["for you to learn and grow", "あなたが学び、成長するのが"],
+      ["on your own.", "独力で"],
+      ["My purpose is to support your studies,", "私の目的はあなたの勉強を支援することだ"],
+      ["not to replace your efforts.", "あなたの努力を置き換えることでなく"],
+      ["I understand.", "わかっている", "Yumi"],
+      ["You’re like a great partner", "あなたは素晴らしいパートナーのようだ"],
+      ["for students looking to improve their English.", "英語をより良くしたいと思っている学生たちにとって"],
+      ["I’ll count on you.", "あなたを頼りにする"]
+    ]}
+  ]
+});

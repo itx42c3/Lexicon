@@ -138,9 +138,6 @@ progress::-moz-progress-bar { background: var(--accent); }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 2px; border-bottom: 1px solid var(--border); }
 .rows > li:last-child { border-bottom: none; }
-.rows .grow progress { display: block; max-width: 220px; }
-.rows .grow > .muted { display: block; }
-.rows li.locked strong { color: var(--muted); }
 .row-actions { display: flex; gap: 6px; flex: none; }
 .empty { color: var(--muted); font-size: 14px; padding: 16px 0; list-style: none; }
 .bulk { display: flex; gap: 8px; flex-wrap: wrap; }
