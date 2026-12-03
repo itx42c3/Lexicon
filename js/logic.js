@@ -7,7 +7,7 @@ const TITLE_DRAW_WEIGHTS = { N: 20, R: 14, SR: 8, SSR: 3, UR: 1 };
 
 export const titleRarityOf = item => (TITLE_RARITIES.includes(item?.rarity) ? item.rarity : "N");
 export const drawWeightOf = item => (item.type !== "title" ? 20 : TITLE_DRAW_WEIGHTS[titleRarityOf(item)] ?? 20);
-export const normalPool = items => items.filter(i => !i.limitedOnly && !i.rewardOnly);
+export const normalPool = items => items.filter(i => !i.limitedOnly && !i.rewardOnly && !i.adminOnly);
 
 export function shuffle(list) {
   const a = [...list];
