@@ -63,7 +63,7 @@ function isAdminUser() {
 
 /* ====================== 画面遷移 ====================== */
 
-const SCREENS = ["title", "login", "menu", "game", "gacha", "account"];
+const SCREENS = ["title", "login", "menu", "game", "account"];
 let currentScreen = "title";
 
 window.showScreen = function (name) {
@@ -133,9 +133,23 @@ function nameBandHtml(name, themeName) {
   const b = themeBandColors(themeName || "default");
   return `<span class="name-band" style="background:${escapeHtml(b.bg)};color:${escapeHtml(b.text)};border-color:${escapeHtml(b.accent)}">${escapeHtml(name)}</span>`;
 }
+/* ---------- 称号レア度（5段階：N／R／SR／SSR／UR） ---------- */
+// テーマのレア度は従来どおり N／R／SR の3段階。称号だけ SSR／UR を使う。
+// Firestore 由来のカスタム称号など、未知のレア度が来ても表示が壊れないよう N にフォールバックする。
+const TITLE_RARITIES = ["N", "R", "SR", "SSR", "UR"];
+function titleRarityOf(item) {
+  return TITLE_RARITIES.includes(item?.rarity) ? item.rarity : "N";
+}
+// ガチャ排出の重み（称号のみレア度で調整し、上位ほど出にくくする。テーマは一律）
+const TITLE_DRAW_WEIGHTS = { N: 20, R: 14, SR: 8, SSR: 3, UR: 1 };
+function drawWeightOf(item) {
+  if (item.type !== "title") return 20;
+  return TITLE_DRAW_WEIGHTS[titleRarityOf(item)] ?? 20;
+}
+
 function titleBandHtml(titleText) {
   const item = uiItemsCache.find(i => i.type === "title" && i.title === titleText);
-  const rarity = item?.rarity || "N";
+  const rarity = titleRarityOf(item);
   return `<span class="badge title-band rarity-${escapeHtml(rarity)}">${escapeHtml(titleText)}</span>`;
 }
 
@@ -158,7 +172,7 @@ function applyEquippedUI(profile) {
   const badgeEl = document.getElementById("badge-title");
   badgeEl.textContent = equippedTitle;
   const equippedTitleItem = uiItemsCache.find(i => i.type === "title" && i.title === equippedTitle);
-  badgeEl.className = "badge title-band rarity-" + (equippedTitleItem?.rarity || "N");
+  badgeEl.className = "badge title-band rarity-" + titleRarityOf(equippedTitleItem);
 }
 
 function renderProfileUI() {
@@ -183,7 +197,7 @@ function renderProfileUI() {
   nameEl.style.background = band.bg;
   nameEl.style.color = band.text;
   nameEl.style.borderColor = band.accent;
-  renderGachaScreen();
+  renderGachaPanel();
   document.getElementById("gacha-hint").textContent =
     tickets > 0 ? `チケット残り ${tickets} 枚` : "チケットがありません。単語学習で3問以上正解すると1枚もらえます。";
   renderInventory();
@@ -443,40 +457,21 @@ window.togglePasswordVisibility = function (show) {
 /* ====================== メニューのタブ ====================== */
 
 window.switchTab = function (tabName) {
-  // ガチャはパネルではなく独立画面（screen-gacha）へ遷移する
-  if (tabName === "gacha") {
-    openGacha();
-    return;
-  }
   // 「管理」パネルは管理者のみ。ボタンを隠すだけでなく、遷移自体も弾く
   if (tabName === "admin" && !isAdminUser()) tabName = "play";
-  const tabs = ["play", "ranking", "manage", "admin"];
+  const tabs = ["play", "gacha", "ranking", "manage", "admin"];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     btn.classList.toggle("active-tab", t === tabName);
     btn.setAttribute("aria-selected", t === tabName ? "true" : "false");
     document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tabName);
   });
-  const gachaBtn = document.getElementById("tab-gacha");
-  if (gachaBtn) {
-    gachaBtn.classList.remove("active-tab");
-    gachaBtn.setAttribute("aria-selected", "false");
-  }
   if (tabName === "ranking") {
     loadRankingAndBattle();
   }
 };
 
-/* ====================== ガチャ画面（独立） ====================== */
-
-window.openGacha = function () {
-  renderGachaScreen();
-  showScreen("gacha");
-};
-
-window.backFromGacha = function () {
-  showScreen("menu");
-};
+/* ====================== ガチャ（ダッシュボード内のタブパネル） ====================== */
 
 // 現在開催中の期間限定ガチャ（期間内）を返す。なければ null
 // ※ enabled は旧形式データとの互換のためだけに残している（enabled: false の旧イベントは
@@ -495,7 +490,7 @@ function specialThemeForEvent(ev) {
   return uiItemsCache.find(i => i.id === ev.specialThemeId && i.limitedOnly) || null;
 }
 
-function renderGachaScreen() {
+function renderGachaPanel() {
   const box = document.getElementById("limited-gacha-box");
   if (!box) return;
   const ev = activeGachaEvent();
@@ -909,7 +904,9 @@ function showRewardToast(granted) {
 /* ====================== ガチャ ====================== */
 
 // 排出プール設計:
-//   通常ガチャ … uiItems のうち limitedOnly（限定専用）と rewardOnly（行動報酬）を除いた全アイテムから均等抽選
+//   通常ガチャ … uiItems のうち limitedOnly（限定専用）と rewardOnly（行動報酬）を除いた全アイテムから抽選。
+//                 テーマは一律の重み、称号はレア度の重み付け抽選（N=20／R=14／SR=8／SSR=3／UR=1）で
+//                 上位レア度の称号ほど出にくくなる。
 //   限定ガチャ … 通常プールに加え、1%の確率で特別テーマ枠が当選し、そのガチャに設定された
 //                 特別テーマ（specialThemeId、1ガチャにつき1つ）が排出される（残り99%は通常プールから抽選）。
 //                 specialThemeId が無い旧形式のイベントでは、従来どおり特別テーマ3種からランダムに排出する。
@@ -924,7 +921,13 @@ function drawGachaItem(limited) {
   }
   const pool = uiItemsCache.filter(i => !i.limitedOnly && !i.rewardOnly);
   if (pool.length === 0) return { item: null, special: false };
-  return { item: pool[Math.floor(Math.random() * pool.length)], special: false };
+  const totalWeight = pool.reduce((sum, i) => sum + drawWeightOf(i), 0);
+  let roll = Math.random() * totalWeight;
+  for (const item of pool) {
+    roll -= drawWeightOf(item);
+    if (roll < 0) return { item, special: false };
+  }
+  return { item: pool[pool.length - 1], special: false };
 }
 
 window.pullGacha = async function (count = 1, limited = false) {
@@ -953,7 +956,7 @@ window.pullGacha = async function (count = 1, limited = false) {
   }
   if (results.length === 0) {
     renderProfileUI();
-    renderGachaScreen();
+    renderGachaPanel();
     return;
   }
 
@@ -969,7 +972,7 @@ window.pullGacha = async function (count = 1, limited = false) {
     document.getElementById("gacha-result").innerHTML =
       `<span class="msg-err">ガチャに失敗しました：${escapeHtml(err.message)}</span>`;
     renderProfileUI();
-    renderGachaScreen();
+    renderGachaPanel();
     return;
   }
 
@@ -977,7 +980,7 @@ window.pullGacha = async function (count = 1, limited = false) {
   userProfile.score = nextScore;
   userProfile.ownedItems = Array.from(owned);
   renderProfileUI();
-  renderGachaScreen();
+  renderGachaPanel();
 
   document.getElementById("gacha-result").innerHTML = `
     <div class="gacha-results ${count > 1 ? "multi" : ""}">
@@ -1001,6 +1004,10 @@ window.onUiReqTypeChange = function () {
   const isTitle = document.getElementById("ui-req-type").value === "title";
   document.getElementById("ui-req-title-row").classList.toggle("hidden", !isTitle);
   document.getElementById("ui-req-colors").classList.toggle("hidden", isTitle);
+  // レア度 SSR／UR は称号専用。テーマ選択時は選べないようにし、選択中なら SR に戻す
+  const raritySel = document.getElementById("ui-req-rarity");
+  raritySel.querySelectorAll('option[value="SSR"], option[value="UR"]').forEach(o => { o.disabled = !isTitle; });
+  if (!isTitle && (raritySel.value === "SSR" || raritySel.value === "UR")) raritySel.value = "SR";
 };
 
 function readUiReqColors() {

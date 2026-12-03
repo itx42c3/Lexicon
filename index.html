@@ -143,6 +143,28 @@
         </div>
       </div>
 
+      <!-- ガチャ -->
+      <div id="panel-gacha" class="panel hidden" role="tabpanel">
+        <h2>UI着せ替えガチャ</h2>
+        <div id="gacha-hint" class="muted"></div>
+        <div class="gacha-buttons">
+          <button class="primary big" id="btn-pull-gacha" onclick="pullGacha(1)">ガチャを引く（チケット1枚）</button>
+          <button class="big" id="btn-pull-gacha10" onclick="pullGacha(10)">10連ガチャ（チケット10枚）</button>
+        </div>
+        <div id="limited-gacha-box" class="limited-box hidden">
+          <h3 id="limited-gacha-name">期間限定ガチャ</h3>
+          <div id="limited-gacha-period" class="muted"></div>
+          <div id="limited-gacha-special" class="muted"></div>
+          <p class="muted">限定ガチャ限定：色以外も変わる特別なUIテーマが1%で排出されます。</p>
+          <div class="gacha-buttons">
+            <button class="primary big" id="btn-pull-limited" onclick="pullGacha(1, true)">限定ガチャを引く（チケット1枚）</button>
+            <button class="big" id="btn-pull-limited10" onclick="pullGacha(10, true)">限定10連（チケット10枚）</button>
+          </div>
+        </div>
+        <div id="gacha-result" role="status" aria-live="polite"></div>
+        <p class="muted">手に入れたアイテムは、メニューの「着せ替え・称号を変更」からいつでも装備できます。行動報酬の称号はガチャでは排出されません。</p>
+      </div>
+
       <!-- ランキング -->
       <div id="panel-ranking" class="panel hidden" role="tabpanel">
         <div class="row">
@@ -231,6 +253,8 @@
               <option value="N">N</option>
               <option value="R" selected>R</option>
               <option value="SR">SR</option>
+              <option value="SSR" disabled>SSR（称号のみ）</option>
+              <option value="UR" disabled>UR（称号のみ）</option>
             </select>
           </div>
           <div id="ui-req-title-row" class="hidden form-gap">
@@ -284,7 +308,7 @@
 
         <section class="block" id="gacha-event-admin">
           <h3>期間限定ガチャの設定</h3>
-          <p class="muted">ガチャ名・実施期間・特別テーマ（1つだけ）を設定します。実施期間中だけガチャ画面に限定ガチャが表示されます。設定済みの内容を変更したい場合は、削除してから作り直してください。</p>
+          <p class="muted">ガチャ名・実施期間・特別テーマ（1つだけ）を設定します。実施期間中だけガチャタブに限定ガチャが表示されます。設定済みの内容を変更したい場合は、削除してから作り直してください。</p>
           <div class="inline-form">
             <input type="text" id="event-name" placeholder="ガチャ名（例：夏祭りガチャ）" aria-label="ガチャ名" />
           </div>
@@ -305,33 +329,7 @@
       </div>
     </section>
 
-    <!-- ============ 4. ガチャ画面（独立） ============ -->
-    <section id="screen-gacha" class="screen hidden">
-      <div class="game-top">
-        <button class="small" onclick="backFromGacha()">← メニューに戻る</button>
-        <span class="badge">ガチャ</span>
-      </div>
-      <h2>UI着せ替えガチャ</h2>
-      <div id="gacha-hint" class="muted"></div>
-      <div class="gacha-buttons">
-        <button class="primary big" id="btn-pull-gacha" onclick="pullGacha(1)">ガチャを引く（チケット1枚）</button>
-        <button class="big" id="btn-pull-gacha10" onclick="pullGacha(10)">10連ガチャ（チケット10枚）</button>
-      </div>
-      <div id="limited-gacha-box" class="limited-box hidden">
-        <h3 id="limited-gacha-name">期間限定ガチャ</h3>
-        <div id="limited-gacha-period" class="muted"></div>
-        <div id="limited-gacha-special" class="muted"></div>
-        <p class="muted">限定ガチャ限定：色以外も変わる特別なUIテーマが1%で排出されます。</p>
-        <div class="gacha-buttons">
-          <button class="primary big" id="btn-pull-limited" onclick="pullGacha(1, true)">限定ガチャを引く（チケット1枚）</button>
-          <button class="big" id="btn-pull-limited10" onclick="pullGacha(10, true)">限定10連（チケット10枚）</button>
-        </div>
-      </div>
-      <div id="gacha-result" role="status" aria-live="polite"></div>
-      <p class="muted">手に入れたアイテムは、メニューの「着せ替え・称号を変更」からいつでも装備できます。行動報酬の称号はガチャでは排出されません。</p>
-    </section>
-
-    <!-- ============ 5. アカウント画面 ============ -->
+    <!-- ============ 4. アカウント画面 ============ -->
     <section id="screen-account" class="screen hidden">
       <div class="game-top">
         <button class="small" onclick="backFromAccount()">← メニューに戻る</button>
@@ -375,7 +373,7 @@
       </section>
     </section>
 
-    <!-- ============ 6. ゲーム画面（独立） ============ -->
+    <!-- ============ 5. ゲーム画面（独立） ============ -->
     <section id="screen-game" class="screen hidden">
       <div class="game-top">
         <button class="small" id="btn-quit" onclick="quitGame()">← やめる</button>

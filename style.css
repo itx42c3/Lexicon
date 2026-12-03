@@ -178,6 +178,12 @@ input[type="color"] { padding: 2px; min-height: 40px; cursor: pointer; }
 }
 .badge.rarity-R { border-color: var(--accent); color: var(--accent); }
 .badge.rarity-SR { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.badge.rarity-SSR { background: linear-gradient(90deg, #8b5cf6, #6366f1); border-color: transparent; color: #ffffff; }
+.badge.rarity-UR {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4);
+  border-color: transparent;
+  color: #ffffff;
+}
 
 .msg-ok { color: var(--success); font-weight: 700; }
 .msg-err { color: var(--danger); font-weight: 700; }
@@ -535,9 +541,29 @@ body[data-theme="royale-gold"] {
 .title-band.rarity-N { background: var(--surface-alt); border-color: var(--border); color: var(--text); }
 .title-band.rarity-R { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent); }
 .title-band.rarity-SR {
+  background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a, #f59e0b);
+  border-color: #b45309;
+  color: #451a03;
+}
+.title-band.rarity-SSR {
   background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6);
   border-color: transparent;
   color: #ffffff;
+}
+.title-band.rarity-UR {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4, #f59e0b);
+  background-size: 200% 100%;
+  border-color: transparent;
+  color: #ffffff;
+  animation: ur-band-flow 3s linear infinite, ur-glow 1.2s ease-in-out infinite alternate;
+}
+@keyframes ur-band-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@keyframes ur-glow {
+  from { box-shadow: 0 0 4px rgba(244, 63, 94, 0.4); }
+  to { box-shadow: 0 0 16px rgba(139, 92, 246, 0.9); }
 }
 
 /* ---------- スペル問題の1文字目ヒント ---------- */
@@ -558,7 +584,7 @@ body[data-theme="royale-gold"] {
 }
 #screen-game .inline-form .spell-first { height: 52px; min-width: 44px; font-size: 22px; }
 
-/* ---------- ガチャ画面・演出 ---------- */
+/* ---------- ガチャ・演出 ---------- */
 .row-actions { display: flex; gap: 8px; }
 .gacha-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 .gacha-buttons button { flex: 1 1 220px; }
@@ -586,6 +612,16 @@ body[data-theme="royale-gold"] {
   border-left-color: #f59e0b;
   animation: gacha-pop 0.45s ease both, sr-glow 1.1s ease-in-out infinite alternate;
 }
+.gacha-card.rarity-SSR {
+  border-left-color: #8b5cf6;
+  animation: gacha-pop 0.45s ease both, ssr-glow 1.1s ease-in-out infinite alternate;
+}
+.gacha-card.rarity-UR {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4) border-box;
+  animation: gacha-pop 0.6s ease both, ur-glow 0.9s ease-in-out infinite alternate;
+}
 .gacha-card.special-hit {
   border: 2px solid transparent;
   background: linear-gradient(var(--surface), var(--surface)) padding-box,
@@ -600,6 +636,10 @@ body[data-theme="royale-gold"] {
 @keyframes sr-glow {
   from { box-shadow: 0 0 4px rgba(245, 158, 11, 0.35); }
   to { box-shadow: 0 0 18px rgba(245, 158, 11, 0.85); }
+}
+@keyframes ssr-glow {
+  from { box-shadow: 0 0 4px rgba(139, 92, 246, 0.35); }
+  to { box-shadow: 0 0 18px rgba(139, 92, 246, 0.85); }
 }
 
 /* ---------- 全承認／全却下 ---------- */
