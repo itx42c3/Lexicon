@@ -1,5 +1,5 @@
 // アプリ全体で共有する状態と、変更通知
-import { ADMIN_EMAIL } from "./firebase.js";
+import { ADMIN_EMAILS } from "./firebase.js";
 import { STARTER_ITEM_IDS } from "../ui-items.js";
 
 export const state = {
@@ -19,8 +19,14 @@ const listeners = new Set();
 export const subscribe = fn => listeners.add(fn);
 export const emit = () => listeners.forEach(fn => fn());
 
-export const isAdmin = () => (state.user?.email || "").toLowerCase() === ADMIN_EMAIL;
-export const ownedIds = () => new Set([...(state.profile?.ownedItems || []), ...STARTER_ITEM_IDS]);
+export const isAdmin = () => ADMIN_EMAILS.includes((state.user?.email || "").toLowerCase());
+// 管理者には UR 称号「開発者」（ui-items.js の title_developer）を自動付与する
+
+export const ownedIds = () => {
+  const ids = new Set([...(state.profile?.ownedItems || []), ...STARTER_ITEM_IDS]);
+  if (isAdmin()) ids.add("title_developer");
+  return ids;
+};
 export const folderWords = folderId => state.systemWords.filter(w => w.folderId === folderId && w.en && w.ja);
 
 // 端末ごとの便利設定（使えない環境でも動くようにする）
