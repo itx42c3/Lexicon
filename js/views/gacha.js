@@ -1,14 +1,10 @@
 // ガチャ画面
 import { state, ownedIds } from "../state.js";
 import { activeGachaEvent, specialThemeForEvent, normalPool, drawWeightOf, drawGachaItem } from "../logic.js";
-import { spendTicketsOnDraws, equip, grantMilestones } from "../data.js";
-import { $, $$, esc, fmt, toast, busy, onActions } from "../ui.js";
+import { $, $$, esc, fmt, onActions } from "../ui.js";
+import { startDraw, isPulling, resetDraw } from "./draw.js";
 
-let results = [];
-let bonus = 0;
-let pulling = false;
 let clock = null;
-let fresh = false; // 引いた直後だけ登場演出を出す
 
 const rarity = item => esc(item.rarity || "N");
 
@@ -39,8 +35,6 @@ function mount(root) {
       <a class="btn btn-block" href="#/home" id="earn" hidden>単語学習でチケットを集める</a>
     </section>
 
-    <div id="results" aria-live="polite"></div>
-
     <section class="panel">
       <p id="collection"></p>
       <progress id="collection-bar" max="1" value="0"></progress>
@@ -52,70 +46,9 @@ function mount(root) {
     </section>`;
 
   onActions(root, {
-    pull: el => pull(root, Number(el.dataset.count), !!el.dataset.limited),
-    equip: el => {
-      const item = state.items.find(i => i.id === el.dataset.id);
-      if (item) busy(el, () => equip(item), "装備を保存できませんでした");
-    }
+    pull: el => startDraw({ count: Number(el.dataset.count), limited: !!el.dataset.limited })
   });
-  fresh = false;
   clock = setInterval(() => update(root), 30000); // 開催期間の開始・終了を反映する
-}
-
-async function pull(root, count, limited) {
-  if (pulling || state.master !== "ready") return;
-  const event = limited ? activeGachaEvent(state.events) : null;
-  if (limited && !event) {
-    toast("期間限定ガチャは開催期間中のみ引けます。", "error");
-    return update(root);
-  }
-  if ((state.profile.tickets ?? 0) < count) return;
-  const draws = Array.from({ length: count }, () => drawGachaItem(state.items, event)).filter(d => d.item);
-  if (!draws.length) return;
-
-  pulling = true;
-  results = [];
-  update(root);
-  $("#results").innerHTML = `<p class="drawing">抽選中…</p>`;
-  try {
-    const saved = await spendTicketsOnDraws(draws);
-    results = saved.results || [];
-    bonus = saved.bonusTotal || 0;
-    fresh = true;
-    if (saved.short) toast("チケットが足りません。残り枚数を更新しました。", "error");
-  } catch (err) {
-    toast(`ガチャを引けませんでした：${err.message}`, "error");
-  } finally {
-    pulling = false;
-  }
-  if (root.isConnected && state.profile) {
-    update(root);
-    $("#results", root).scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-  const granted = await grantMilestones();
-  if (granted.length) toast(`称号を獲得しました：${granted.map(i => i.title).join("、")}`);
-}
-
-function resultHtml() {
-  if (!results.length) return "";
-  const p = state.profile;
-  const news = results.filter(r => !r.isDuplicate).length;
-  return `
-    <h2>結果 <span class="muted">新規${news}個、ボーナス+${fmt(bonus)} pt</span></h2>
-    <div class="draws ${results.length === 1 ? "single" : ""} ${fresh ? "fresh" : ""}">
-      ${results.map((r, i) => {
-        const isTitle = r.item.type === "title";
-        const on = isTitle ? p.equippedTitle === r.item.title : p.equippedTheme === r.item.theme;
-        return `
-          <article class="draw rarity-${rarity(r.item)} ${r.special ? "special-hit" : ""}" style="--i:${i}">
-            <div><span class="tag rarity-${rarity(r.item)}">${rarity(r.item)}</span> <span class="muted">${isTitle ? "称号" : "テーマ"}</span></div>
-            ${r.special ? `<strong class="special-label">特別テーマ当選（1%）</strong>` : ""}
-            <h3>${esc(r.item.name)}</h3>
-            <p class="${r.isDuplicate ? "muted" : "good"}">${r.isDuplicate ? "所持済み" : "NEW"} +${r.bonus} pt</p>
-            <button class="btn btn-small" data-action="equip" data-id="${esc(r.item.id)}" ${on ? "disabled" : ""}>${on ? "装備中" : "装備する"}</button>
-          </article>`;
-      }).join("")}
-    </div>`;
 }
 
 function update(root) {
@@ -141,13 +74,8 @@ function update(root) {
       ? `1%で「${special.name}」が出ます。`
       : "1%で色以外も変わる特別テーマが出ます。";
   }
-  $$("[data-action=pull]", root).forEach(b => { b.disabled = !ready || pulling || tickets < Number(b.dataset.count); });
+  $$("[data-action=pull]", root).forEach(b => { b.disabled = !ready || isPulling() || tickets < Number(b.dataset.count); });
   $("#earn", root).hidden = tickets > 0;
-
-  if (!pulling) {
-    $("#results", root).innerHTML = resultHtml();
-    fresh = false;
-  }
 
   const pool = normalPool(state.items);
   const owned = ownedIds();
@@ -166,6 +94,6 @@ function update(root) {
 
 export default {
   mount, update,
-  unmount() { clearInterval(clock); results = []; },
-  reset() { results = []; pulling = false; }
+  unmount() { clearInterval(clock); },
+  reset: resetDraw
 };

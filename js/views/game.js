@@ -1,7 +1,8 @@
 // プレイ画面（学習・対戦・システム英単語）と結果
 import { state, emit, folderWords } from "../state.js";
 import { pickQuestions, normalizeAnswer, clearReward, battleScore } from "../logic.js";
-import { saveClear, addBattleRecord, addBattleTotals, grantMilestones } from "../data.js";
+import { saveClear, addBattleRecord, addBattleTotals, recordPlay, grantMilestones } from "../data.js";
+import { MAP_SIZE, isClear, rewardText } from "../rewards.js";
 import { $, $$, esc, fmt, icon, toast, confirmDialog, onActions } from "../ui.js";
 
 let game = null;
@@ -32,7 +33,7 @@ export function startGame({ mode, folderId, count }) {
   game = {
     mode, folderId, folderName, count,
     questions: pickQuestions(size, pool, state.words),
-    index: 0, correct: 0, marks: [], missed: [],
+    index: 0, correct: 0, marks: [], missed: [], answerMs: 0,
     locked: false, finished: false, startTime: performance.now()
   };
   if (location.hash !== "#/play") location.hash = "#/play";
@@ -140,6 +141,7 @@ function choose(i) {
 function answer(right, correctText) {
   const g = game;
   g.locked = true;
+  g.answerMs += performance.now() - g.shownAt; // マップ用：正解表示の待ち時間は含めない
   const q = g.questions[g.index];
   g.marks[g.index] = right;
   if (right) g.correct++;
@@ -213,22 +215,52 @@ async function save(g) {
         await addBattleRecord({ score: g.score, correct: g.correct, total: g.questions.length, seconds: g.seconds });
         g.recorded = true;
       }
-      await addBattleTotals(g.score);
-      if (state.user?.uid !== uid) return;
-      state.profile.score = (state.profile.score ?? 0) + g.score;
-      state.profile.battles = (state.profile.battles ?? 0) + 1;
-      emit();
-      setStatus("ランキングに保存しました");
-    } else {
+      if (!g.counted) {
+        await addBattleTotals(g.score);
+        g.counted = true;
+        if (state.user?.uid !== uid) return;
+        state.profile.score = (state.profile.score ?? 0) + g.score;
+        state.profile.battles = (state.profile.battles ?? 0) + 1;
+        emit();
+      }
+    } else if (!g.counted) {
       await saveClear({ ticket: g.ticket, score: g.score });
-      setStatus("保存しました");
+      g.counted = true;
     }
+    if (state.user?.uid !== uid) return;
+    if (!g.progress) {
+      g.progress = await recordPlay({ mode: g.mode, correct: g.correct, total: g.questions.length, seconds: g.answerMs / 1000 });
+      if (game === g) showProgress(g);
+    }
+    setStatus(g.mode === "battle" ? "ランキングに保存しました" : "保存しました");
     if (state.user?.uid !== uid) return;
     const granted = await grantMilestones();
     if (granted.length) toast(`称号を獲得しました：${granted.map(i => i.title).join("、")}`);
   } catch (err) {
     setStatus(`結果を保存できませんでした：${err.message}`, true);
   }
+}
+
+// マンスリーマップで進んだ分と、受け取った報酬
+function showProgress(g) {
+  const el = rootEl && $("#map-progress", rootEl);
+  const r = g.progress;
+  if (!el || !r) return;
+  const goalItem = r.goal?.itemId && state.items.find(i => i.id === r.goal.itemId);
+  const head = r.steps ? `マップを <strong>${r.steps}マス</strong> 進みました（${r.to} / ${MAP_SIZE}）`
+    : r.from >= MAP_SIZE ? "今月のマップはゴール済みです"
+    : isClear(g.correct, g.questions.length) ? "問題数が少ないため、マップは進みません"
+    : "正答率60%以上でマップが進みます";
+  el.hidden = false;
+  el.innerHTML = `
+    <p>${head}</p>
+    ${r.steps ? `<p class="muted">正答率で${r.base}、スピードで+${r.speed}（5問あたり）</p>` : ""}
+    ${r.goal ? `<p class="good">ゴール！ ${goalItem ? `「${esc(goalItem.name)}」と` : ""}${rewardText(r.goal)}を獲得しました</p>` : ""}
+    ${r.squares.length ? `<p class="good">マス報酬：${rewardText({
+      tickets: r.squares.reduce((s, x) => s + (x.tickets || 0), 0),
+      score: r.squares.reduce((s, x) => s + (x.score || 0), 0)
+    })}</p>` : ""}
+    <a class="link" href="#/reward">報酬を見る</a>`;
 }
 
 function showResult(g) {
@@ -244,6 +276,7 @@ function showResult(g) {
       <p class="${g.ticket ? "good" : "muted"}">${g.ticket ? "ガチャチケットを1枚獲得しました" : `あと${g.need - g.correct}問正解でチケットがもらえました`}</p>`;
   rootEl.innerHTML = `
     <div class="card ringed result">${head}<p class="muted" id="save-status" role="status">${esc(g.status || "")}</p></div>
+    <section class="panel map-progress" id="map-progress" aria-live="polite" hidden></section>
     <div class="actions">
       <button class="btn btn-primary btn-big" data-action="again">もう一度</button>
       ${g.mode === "battle" ? `<a class="btn btn-big" href="#/ranking">ランキングを見る</a>`
@@ -251,6 +284,7 @@ function showResult(g) {
       <a class="btn btn-big" href="#/home">ホームへ</a>
     </div>
     ${review(g)}`;
+  showProgress(g);
 }
 
 function onKey(e) {
