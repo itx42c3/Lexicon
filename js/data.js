@@ -1,0 +1,242 @@
+// Firestore の読み書きはすべてここ。コレクション名とドキュメントの形は従来のまま。
+import {
+  db, doc, getDoc, setDoc, updateDoc, collection, increment, arrayUnion, runTransaction,
+  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp
+} from "./firebase.js";
+import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
+import { state, emit, ownedIds, folderWords } from "./state.js";
+import { DEFAULT_TITLE } from "./logic.js";
+
+const userRef = () => doc(db, "users", state.user.uid);
+const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
+
+/* ---------- 読み込み ---------- */
+
+export async function ensureProfile(user, nickname = "") {
+  const ref = doc(db, "users", user.uid);
+  const snap = await getDoc(ref);
+  let profile;
+  if (!snap.exists()) {
+    profile = {
+      nickname: nickname || user.email.split("@")[0],
+      tickets: 2, score: 0, clears: 0, battles: 0,
+      equippedTheme: "default", equippedTitle: DEFAULT_TITLE,
+      ownedItems: [...STARTER_ITEM_IDS]
+    };
+    await setDoc(ref, profile);
+  } else {
+    profile = snap.data();
+    const owned = profile.ownedItems || [];
+    const missing = STARTER_ITEM_IDS.filter(id => !owned.includes(id));
+    if (missing.length) {
+      profile.ownedItems = [...owned, ...missing];
+      await updateDoc(ref, { ownedItems: profile.ownedItems });
+    }
+    if (nickname && !profile.nickname) {
+      profile.nickname = nickname;
+      await updateDoc(ref, { nickname });
+    }
+  }
+  if (state.user?.uid !== user.uid) return; // 読み込み中にログアウトした
+  state.profile = profile;
+  emit();
+}
+
+export async function loadMaster() {
+  const uid = state.user?.uid;
+  const [words, remoteItems, wordRequests, uiRequests] =
+    await Promise.all(["words", "uiItems", "wordRequests", "uiItemRequests"].map(readAll));
+  // コレクション未作成／ルール未反映でも本体は止めない
+  const events = await readAll("gachaEvents").catch(() => []);
+  const [folders, systemWords] = await Promise.all([readAll("systemFolders"), readAll("systemWords")]).catch(() => [[], []]);
+  if (state.user?.uid !== uid) return;
+
+  // ui-items.js の定義が土台。Firestore の同じ id は上書き、追加分はマージ
+  const byId = new Map(UI_ITEMS.map(i => [i.id, { ...i }]));
+  for (const item of remoteItems) byId.set(item.id, { ...(byId.get(item.id) || {}), ...item });
+
+  Object.assign(state, { words, wordRequests, uiRequests, events, folders, systemWords, items: [...byId.values()], master: "ready" });
+  emit();
+}
+
+export async function loadRanking() {
+  const users = (await readAll("users")).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+  const snap = await getDocs(query(collection(db, "battleScores"), orderBy("score", "desc"), limit(100)));
+  // 同じ人は最高スコアの1件だけ
+  const seen = new Set();
+  const battles = [];
+  for (const d of snap.docs) {
+    const b = d.data();
+    const key = b.uid || b.nickname || d.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    battles.push(b);
+    if (battles.length >= 15) break;
+  }
+  return { users, battles };
+}
+
+/* ---------- プレイ結果・報酬 ---------- */
+
+export const saveClear = ({ ticket, score }) =>
+  updateDoc(userRef(), { tickets: increment(ticket), score: increment(score), clears: increment(1) });
+
+export const addBattleRecord = ({ score, correct, total, seconds }) =>
+  addDoc(collection(db, "battleScores"), {
+    uid: state.user.uid,
+    nickname: state.profile.nickname || "プレイヤー",
+    score, correct, total, seconds,
+    createdAt: serverTimestamp()
+  });
+
+export const addBattleTotals = score => updateDoc(userRef(), { score: increment(score), battles: increment(1) });
+
+// 条件を満たした未所持の行動報酬称号を付与する（一度だけ）
+export async function grantMilestones() {
+  const p = state.profile;
+  if (!p) return [];
+  const owned = ownedIds();
+  const stats = { clears: p.clears ?? 0, score: p.score ?? 0, battles: p.battles ?? 0 };
+  const granted = state.items.filter(i =>
+    i.rewardOnly && i.reward && !owned.has(i.id) && (stats[i.reward.kind] ?? 0) >= i.reward.threshold);
+  if (!granted.length) return [];
+  p.ownedItems = [...owned, ...granted.map(i => i.id)];
+  try {
+    await updateDoc(userRef(), { ownedItems: arrayUnion(...granted.map(i => i.id)) });
+  } catch { /* 保存に失敗しても表示は続ける */ }
+  emit();
+  return granted;
+}
+
+/* ---------- 装備・ガチャ ---------- */
+
+export async function equip(item) {
+  const p = state.profile;
+  const field = item.type === "theme" ? "equippedTheme" : "equippedTitle";
+  const value = item.type === "theme" ? item.theme : item.title;
+  if (!p || !value) return;
+  const previous = p[field];
+  p[field] = value; // 先に見た目へ反映する
+  emit();
+  try {
+    await updateDoc(userRef(), { [field]: value });
+  } catch (err) {
+    p[field] = previous;
+    emit();
+    throw err;
+  }
+}
+
+// 最新のチケット数を読んでから書くので、別端末で使ったチケットは二重に使えない
+export async function spendTicketsOnDraws(draws) {
+  const ref = userRef();
+  const count = draws.length;
+  const saved = await runTransaction(db, async tx => {
+    const data = (await tx.get(ref)).data() || {};
+    const tickets = data.tickets ?? 0;
+    if (tickets < count) return { short: true, profile: { tickets } };
+    const owned = new Set(data.ownedItems || STARTER_ITEM_IDS);
+    let bonusTotal = 0;
+    const results = draws.map(({ item, special }) => {
+      const isDuplicate = owned.has(item.id);
+      owned.add(item.id);
+      const bonus = isDuplicate ? 30 : 100;
+      bonusTotal += bonus;
+      return { item, special, isDuplicate, bonus };
+    });
+    const profile = { tickets: tickets - count, score: (data.score ?? 0) + bonusTotal, ownedItems: [...owned] };
+    tx.update(ref, profile);
+    return { results, bonusTotal, profile };
+  });
+  if (state.profile) {
+    Object.assign(state.profile, saved.profile);
+    emit();
+  }
+  return saved;
+}
+
+/* ---------- アカウント ---------- */
+
+export async function saveNickname(nickname) {
+  await updateDoc(userRef(), { nickname });
+  state.profile.nickname = nickname;
+  emit();
+}
+export const deleteProfileDoc = () => deleteDoc(userRef());
+
+/* ---------- 申請と承認 ---------- */
+
+const requester = () => state.profile?.nickname || "";
+
+export async function requestWord({ en, ja, mode }) {
+  await addDoc(collection(db, "wordRequests"), {
+    en, ja, mode, status: "pending",
+    requestedBy: state.user.uid, requestedByName: requester(), createdAt: serverTimestamp()
+  });
+  await loadMaster();
+}
+
+export async function requestUiItem(fields) {
+  await addDoc(collection(db, "uiItemRequests"), {
+    ...fields, status: "pending",
+    requestedBy: state.user.uid, requestedByName: requester() || "プレイヤー", createdAt: serverTimestamp()
+  });
+  await loadMaster();
+}
+
+// 登録と申請の削除は、まとめて成功／失敗させる
+export function approveWord(req) {
+  const batch = writeBatch(db);
+  batch.set(doc(collection(db, "words")), { en: req.en, ja: req.ja, mode: req.mode });
+  batch.delete(doc(db, "wordRequests", req.id));
+  return batch.commit();
+}
+export const rejectWord = req => deleteDoc(doc(db, "wordRequests", req.id));
+
+export function approveUiItem(req) {
+  const itemId = (req.type === "title" ? "title_" : "theme_") + req.id;
+  const item = { name: req.name, rarity: req.rarity || "R", type: req.type };
+  if (req.type === "title") item.title = req.title;
+  else { item.theme = itemId; item.colors = req.colors || null; }
+  const batch = writeBatch(db);
+  batch.set(doc(db, "uiItems", itemId), item);
+  batch.delete(doc(db, "uiItemRequests", req.id));
+  return batch.commit();
+}
+export const rejectUiItem = req => deleteDoc(doc(db, "uiItemRequests", req.id));
+
+/* ---------- 管理：システム英単語・限定ガチャ ---------- */
+
+export async function createFolder(name) {
+  await addDoc(collection(db, "systemFolders"), { name, createdBy: state.user.uid, createdAt: serverTimestamp() });
+  await loadMaster();
+}
+export async function addSystemWord({ folderId, en, ja, mode }) {
+  await addDoc(collection(db, "systemWords"), { folderId, en, ja, mode, createdBy: state.user.uid, createdAt: serverTimestamp() });
+  await loadMaster();
+}
+export async function deleteSystemWord(id) {
+  await deleteDoc(doc(db, "systemWords", id));
+  await loadMaster();
+}
+export async function deleteFolder(folderId) {
+  const batch = writeBatch(db);
+  folderWords(folderId).forEach(w => batch.delete(doc(db, "systemWords", w.id)));
+  batch.delete(doc(db, "systemFolders", folderId));
+  await batch.commit();
+  await loadMaster();
+}
+export async function saveEvent({ name, start, end, specialThemeId }) {
+  await addDoc(collection(db, "gachaEvents"), {
+    name,
+    startAt: new Date(start).toISOString(),
+    endAt: new Date(end).toISOString(),
+    specialThemeId,
+    createdAt: serverTimestamp()
+  });
+  await loadMaster();
+}
+export async function deleteEvent(id) {
+  await deleteDoc(doc(db, "gachaEvents", id));
+  await loadMaster();
+}

@@ -1,0 +1,72 @@
+// 着せ替えテーマの適用と、名前・称号の背景帯
+import { state, prefs } from "./state.js";
+import { DEFAULT_TITLE, titleRarityOf } from "./logic.js";
+import { esc, safeColor } from "./ui.js";
+
+const VAR_KEYS = [
+  ["bg", "--bg"], ["surface", "--surface"], ["surfaceAlt", "--surface-alt"],
+  ["text", "--text"], ["muted", "--muted"], ["accent", "--accent"],
+  ["accentText", "--accent-text"], ["border", "--border"]
+];
+// 組み込みテーマの代表色（名前の帯とテーマ見本に使う）
+const BUILTIN = {
+  default: { bg: "#e6ebf8", text: "#17213a", accent: "#2b50d8" },
+  washi: { bg: "#efe7d6", text: "#2c241b", accent: "#b45309" },
+  chalkboard: { bg: "#284936", text: "#f8fafc", accent: "#facc15" },
+  cyber: { bg: "#1e293b", text: "#e2e8f0", accent: "#06b6d4" },
+  aurora: { bg: "#123524", text: "#f0fdf4", accent: "#34d399" },
+  galaxy: { bg: "#1e1b4b", text: "#ede9fe", accent: "#a78bfa" },
+  "royale-gold": { bg: "#fde68a", text: "#451a03", accent: "#b45309" }
+};
+
+const themeItem = name => state.items.find(i => i.type === "theme" && i.theme === name);
+
+export function bandColors(name) {
+  if (BUILTIN[name]) return BUILTIN[name];
+  const c = themeItem(name)?.colors;
+  if (!c) return BUILTIN.default;
+  return { bg: safeColor(c.accent, "#e6ebf8"), text: safeColor(c.accentText, "#ffffff"), accent: safeColor(c.accent, "#999999") };
+}
+
+export function nameBand(name, theme) {
+  const b = bandColors(theme || "default");
+  return `<span class="name-band" style="background:${b.bg};color:${b.text};border-color:${b.accent}">${esc(name)}</span>`;
+}
+
+export function titleBand(title) {
+  const text = title || DEFAULT_TITLE;
+  const item = state.items.find(i => i.type === "title" && i.title === text);
+  return `<span class="title-band rarity-${titleRarityOf(item)}">${esc(text)}</span>`;
+}
+
+const isDark = hex => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128;
+};
+
+function setTheme(theme, colors) {
+  const body = document.body;
+  body.dataset.theme = theme;
+  for (const [, v] of VAR_KEYS) body.style.removeProperty(v);
+  body.style.removeProperty("color-scheme");
+  if (colors) {
+    for (const [key, v] of VAR_KEYS) if (colors[key]) body.style.setProperty(v, colors[key]);
+    if (isDark(colors.bg)) body.style.setProperty("color-scheme", "dark");
+  }
+}
+
+export function applyTheme() {
+  const theme = state.profile?.equippedTheme || "default";
+  const item = themeItem(theme);
+  // カスタムテーマの色がまだ分からないうちは、前回のキャッシュ表示を保つ
+  if (!item && !BUILTIN[theme]) return;
+  setTheme(theme, item?.colors);
+  prefs.set("theme-cache", { theme, colors: item?.colors || null });
+}
+
+export function resetTheme() {
+  setTheme("default");
+  prefs.set("theme-cache", null);
+}
