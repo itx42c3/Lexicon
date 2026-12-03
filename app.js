@@ -89,6 +89,18 @@ const THEME_VAR_KEYS = [
 function clearThemeVars() {
   for (const [, cssVar] of THEME_VAR_KEYS) document.body.style.removeProperty(cssVar);
 }
+
+// 装備中のテーマを端末に覚えておき、次回の読み込み時に最初から反映する（index.html 側で復元）
+const THEME_CACHE_KEY = "lexicon-theme-cache";
+function cacheTheme(theme, colors) {
+  try { localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ theme, colors: colors || null })); } catch (e) {}
+}
+function resetThemeToDefault() {
+  document.body.setAttribute("data-theme", "default");
+  clearThemeVars();
+  try { localStorage.removeItem(THEME_CACHE_KEY); } catch (e) {}
+}
+
 function applyEquippedUI(profile) {
   const equippedTheme = profile?.equippedTheme || "default";
   const equippedTitle = profile?.equippedTitle || "見習い単語ハンター";
@@ -100,6 +112,10 @@ function applyEquippedUI(profile) {
     for (const [key, cssVar] of THEME_VAR_KEYS) {
       if (themeItem.colors[key]) document.body.style.setProperty(cssVar, themeItem.colors[key]);
     }
+  }
+  // マスターデータ読み込み前（カスタムテーマの色がまだ分からない間）はキャッシュを上書きしない
+  if (themeItem || ["default", "washi", "chalkboard", "cyber"].includes(equippedTheme)) {
+    cacheTheme(equippedTheme, themeItem?.colors);
   }
   document.getElementById("badge-title").textContent = equippedTitle;
 }
@@ -167,22 +183,37 @@ async function loadMasterData() {
   const pendingSnap = await getDocs(collection(db, "wordRequests"));
   pendingRequests = pendingSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+  // UIテーマ・称号の承認待ち（これまで読み込まれておらず、管理画面に表示されなかった）
+  const uiReqSnap = await getDocs(collection(db, "uiItemRequests"));
+  uiItemRequests = uiReqSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
   renderWordsList();
   renderPendingList();
+  renderUiItemRequests();
   renderInventory();
+  // カスタムテーマの色データが揃ったので、装備中テーマを正しく反映し直す
+  if (userProfile) applyEquippedUI(userProfile);
 }
 
-function renderWordsList() {
+window.renderWordsList = function () {
   const tbody = document.getElementById("words-list-body");
   document.getElementById("word-count").textContent = wordsCache.length;
   if (wordsCache.length === 0) {
     tbody.innerHTML = `<tr><td colspan="3" class="muted">まだ単語がありません。上のフォームから申請し、承認されるとここに表示されます。</td></tr>`;
     return;
   }
-  tbody.innerHTML = wordsCache
+  const keyword = (document.getElementById("word-search")?.value || "").trim().toLowerCase();
+  const list = keyword
+    ? wordsCache.filter(w => (w.en || "").toLowerCase().includes(keyword) || (w.ja || "").toLowerCase().includes(keyword))
+    : wordsCache;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" class="muted">「${escapeHtml(keyword)}」に一致する単語はありません。</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list
     .map(w => `<tr><td><strong>${escapeHtml(w.en)}</strong></td><td>${escapeHtml(w.ja)}</td><td>${w.mode === "spell" ? "スペル" : "選択"}</td></tr>`)
     .join("");
-}
+};
 
 function renderInventory() {
   // カスタマイズはメニュー上部のカードに置き、テーマと称号を分けて並べる
@@ -197,17 +228,20 @@ function renderInventory() {
       (item.type === "theme" && userProfile.equippedTheme === item.theme) ||
       (item.type === "title" && userProfile.equippedTitle === item.title);
     return `
-      <div class="stat-box left ${isEquipped ? "equipped" : ""}">
-        <div><span class="badge rarity-${escapeHtml(item.rarity || "N")}">${escapeHtml(item.rarity || "N")}</span> <strong>${escapeHtml(item.name)}</strong></div>
-        <button onclick="equipItem('${escapeHtml(item.id)}')" ${isEquipped ? "disabled" : ""} style="margin-top: 6px;">
+      <li class="item ${isEquipped ? "equipped" : ""}">
+        <div class="item-main">
+          <span class="badge rarity-${escapeHtml(item.rarity || "N")}">${escapeHtml(item.rarity || "N")}</span>
+          <strong>${escapeHtml(item.name)}</strong>
+        </div>
+        <button class="small ${isEquipped ? "" : "primary"}" onclick="equipItem('${escapeHtml(item.id)}')" ${isEquipped ? "disabled" : ""}>
           ${isEquipped ? "装備中" : "装備する"}
         </button>
-      </div>`;
+      </li>`;
   };
   const themes = ownedItems.filter(i => i.type === "theme");
   const titles = ownedItems.filter(i => i.type === "title");
-  themesEl.innerHTML = themes.length ? themes.map(renderOne).join("") : `<div class="muted">所持テーマがありません。</div>`;
-  titlesEl.innerHTML = titles.length ? titles.map(renderOne).join("") : `<div class="muted">所持称号がありません。</div>`;
+  themesEl.innerHTML = themes.length ? themes.map(renderOne).join("") : `<li class="item-empty">所持テーマがありません。</li>`;
+  titlesEl.innerHTML = titles.length ? titles.map(renderOne).join("") : `<li class="item-empty">所持称号がありません。</li>`;
 }
 
 window.equipItem = async function (itemId) {
@@ -337,6 +371,10 @@ window.logoutUser = async function () {
   await signOut(auth);
 };
 
+window.togglePasswordVisibility = function (show) {
+  document.getElementById("auth-password").type = show ? "text" : "password";
+};
+
 /* ====================== メニューのタブ ====================== */
 
 window.switchTab = function (tabName) {
@@ -347,8 +385,6 @@ window.switchTab = function (tabName) {
     btn.setAttribute("aria-selected", t === tabName ? "true" : "false");
     document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tabName);
   });
-  // 選んだタブが横スクロールで隠れないようにする
-  document.getElementById(`tab-${tabName}`).scrollIntoView({ block: "nearest", inline: "center" });
   if (tabName === "ranking") {
     loadRankingAndBattle();
   }
@@ -400,6 +436,7 @@ window.startGame = function (mode) {
     questions: pickQuestions(5),
     index: 0,
     correct: 0,
+    missed: [], // 間違えた単語（結果画面で復習できるように記録する）
     locked: false,
     startTime: performance.now(),
     session: gameSessionId
@@ -484,11 +521,12 @@ function renderQuestion() {
   } else {
     html += `<div class="choices">`;
     q.options.forEach((opt, optIdx) => {
-      html += `<button onclick="submitChoice(${optIdx})">${escapeHtml(opt)}</button>`;
+      html += `<button onclick="submitChoice(${optIdx})"><span class="key" aria-hidden="true">${optIdx + 1}</span><span>${escapeHtml(opt)}</span></button>`;
     });
     html += `</div>`;
+    html += `<div class="muted" style="margin-top: 8px;">キーボードの 1〜4 でも答えられます</div>`;
   }
-  html += `<div id="game-feedback" role="status" aria-live="polite" style="margin-top: 14px;"></div>`;
+  html += `<div id="game-feedback" class="feedback" role="status" aria-live="polite"></div>`;
 
   document.getElementById("game-body").innerHTML = html;
   if (q.isSpell) {
@@ -500,7 +538,12 @@ function renderQuestion() {
 function handleAnswer(isRight, correctText) {
   if (!game || game.locked) return;
   game.locked = true;
-  if (isRight) game.correct++;
+  if (isRight) {
+    game.correct++;
+  } else {
+    const q = game.questions[game.index];
+    game.missed.push({ en: q.en, ja: q.ja });
+  }
 
   if (game.mode === "battle") {
     game.index++;
@@ -521,9 +564,10 @@ function handleAnswer(isRight, correctText) {
     setTimeout(goNext, 700);
   } else {
     // 不正解のときは正解を読む時間が必要なので、自動では進めない
+    const isLast = game.index >= game.questions.length - 1;
     fb.innerHTML = `
       <div class="msg-err">❌ 不正解… 正解は「${escapeHtml(correctText)}」</div>
-      <button class="primary" id="game-next-btn" style="margin-top: 10px;">次の問題へ</button>
+      <button class="primary big" id="game-next-btn" style="margin-top: 10px; width: 100%;">${isLast ? "結果を見る" : "次の問題へ"}</button>
     `;
     const next = document.getElementById("game-next-btn");
     next.addEventListener("click", goNext);
@@ -545,6 +589,19 @@ window.submitChoice = function (optIdx) {
   handleAnswer(isRight, q.ja);
 };
 
+// 4択は数字キー（1〜4）でも答えられる。スペル入力中の数字入力は邪魔しない
+document.addEventListener("keydown", (e) => {
+  if (currentScreen !== "game" || !game || game.locked || game.index >= game.questions.length) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const q = game.questions[game.index];
+  if (q.isSpell) return;
+  const n = Number(e.key);
+  if (Number.isInteger(n) && n >= 1 && n <= q.options.length) {
+    e.preventDefault();
+    submitChoice(n - 1);
+  }
+});
+
 window.submitSpell = function () {
   if (!game || game.locked) return;
   const q = game.questions[game.index];
@@ -560,6 +617,18 @@ window.submitSpell = function () {
   }
   handleAnswer(val === q.en.toLowerCase(), q.en);
 };
+
+// 間違えた単語の復習リスト（学習・対戦の結果画面で共通）
+function missedReviewHtml(g) {
+  if (!g.missed || g.missed.length === 0) {
+    return `<p class="msg-ok" style="margin-top: 14px;">全問正解！パーフェクトです 🎉</p>`;
+  }
+  return `
+    <h3 class="sub">間違えた単語を復習（${g.missed.length}語）</h3>
+    <ul class="review">
+      ${g.missed.map(m => `<li><strong>${escapeHtml(m.en)}</strong><span class="muted">${escapeHtml(m.ja)}</span></li>`).join("")}
+    </ul>`;
+}
 
 function finishGame() {
   stopGameTimer();
@@ -584,15 +653,16 @@ async function finishStudy() {
   renderProfileUI();
 
   document.getElementById("game-body").innerHTML = `
-    <div class="stat-box left">
-      <h2 style="margin-top: 0;">学習完了！</h2>
-      <p style="font-size: 20px; margin: 4px 0;">正解数：<strong>${g.correct} / ${total}</strong></p>
-      <p>獲得スコア：<strong>+${gainedScore} pt</strong></p>
-      <p>${earnedTicket > 0 ? '<span class="msg-ok">ガチャチケットを 1枚 獲得しました！</span>' : '<span class="muted">3問以上正解でガチャチケットがもらえます。</span>'}</p>
-      <div class="row start" style="margin-top: 12px;">
-        <button class="primary" onclick="startGame('study')">もう一度挑戦する</button>
-        ${earnedTicket > 0 ? `<button onclick="backToMenu('gacha')">ガチャを引きに行く</button>` : ""}
-        <button onclick="backToMenu('play')">メニューに戻る</button>
+    <div class="result">
+      <h2>学習完了！</h2>
+      <div class="result-score">${g.correct}<small>/ ${total} 問正解</small></div>
+      <div class="result-detail">獲得スコア：<strong>+${gainedScore} pt</strong></div>
+      <div class="result-detail">${earnedTicket > 0 ? '<span class="msg-ok">ガチャチケットを 1枚 獲得しました！</span>' : '<span class="muted">3問以上正解でガチャチケットがもらえます。</span>'}</div>
+      ${missedReviewHtml(g)}
+      <div class="result-actions">
+        <button class="primary big" onclick="startGame('study')">もう一度挑戦する</button>
+        ${earnedTicket > 0 ? `<button class="big" onclick="backToMenu('gacha')">ガチャを引きに行く</button>` : ""}
+        <button class="big" onclick="backToMenu('play')">メニューに戻る</button>
       </div>
       <div id="game-save-status" role="status" class="muted" style="margin-top: 10px;">保存中…</div>
     </div>
@@ -621,14 +691,16 @@ async function finishBattle() {
   const battleScore = Math.round(g.correct * 200 * accuracy * speedFactor);
 
   document.getElementById("game-body").innerHTML = `
-    <div class="stat-box left">
-      <h2 style="margin-top: 0;">対戦スコア確定：${battleScore} pt</h2>
-      <div>正答数：${g.correct} / ${total}（正答率 ${Math.round(accuracy * 100)}%）／ タイム：${elapsedSec.toFixed(1)}秒</div>
-      <div id="game-save-status" role="status" class="muted" style="margin-top: 6px;">保存中…</div>
-      <div class="row start" style="margin-top: 12px;">
-        <button class="primary" onclick="startGame('battle')">もう一度対戦する</button>
-        <button onclick="backToMenu('ranking')">ランキングを見る</button>
-        <button onclick="backToMenu('play')">メニューに戻る</button>
+    <div class="result">
+      <h2>対戦スコア確定</h2>
+      <div class="result-score">${battleScore}<small>pt</small></div>
+      <div class="result-detail">正答数：${g.correct} / ${total}（正答率 ${Math.round(accuracy * 100)}%）／ タイム：${elapsedSec.toFixed(1)}秒</div>
+      <div id="game-save-status" role="status" class="muted">保存中…</div>
+      ${missedReviewHtml(g)}
+      <div class="result-actions">
+        <button class="primary big" onclick="startGame('battle')">もう一度対戦する</button>
+        <button class="big" onclick="backToMenu('ranking')">ランキングを見る</button>
+        <button class="big" onclick="backToMenu('play')">メニューに戻る</button>
       </div>
     </div>
   `;
@@ -694,9 +766,9 @@ window.pullGacha = async function () {
   renderProfileUI();
 
   document.getElementById("gacha-result").innerHTML = `
-    <div class="stat-box left equipped">
+    <div class="gacha-got">
       <span class="badge rarity-${escapeHtml(picked.rarity || "N")}">${escapeHtml(picked.rarity || "N")}</span>
-      <h3 style="margin: 6px 0;">${escapeHtml(picked.name)}</h3>
+      <h3>${escapeHtml(picked.name)}</h3>
       <div>${isDuplicate ? `すでに所持済みのため、ボーナス <strong>+${bonusScore} pt</strong> に変換されました！` : `<span class="msg-ok">新しいUIアイテムを獲得！（+${bonusScore} pt）</span>`}</div>
       ${isDuplicate ? "" : `<button class="primary" style="margin-top: 10px;" onclick="equipItem('${escapeHtml(picked.id)}')">今すぐ装備する</button>`}
     </div>
@@ -783,27 +855,31 @@ function renderUiItemRequests() {
   if (!container) return;
   document.getElementById("ui-pending-count").textContent = uiItemRequests.length;
   if (!isAdminUser()) {
-    container.innerHTML = `<p class="muted">承認・却下は管理者のみが行えます。</p>`;
+    container.innerHTML = `<li class="item-empty">承認・却下は管理者のみが行えます。</li>`;
     return;
   }
   if (uiItemRequests.length === 0) {
-    container.innerHTML = `<p class="muted">承認待ちのUI申請はありません。</p>`;
+    container.innerHTML = `<li class="item-empty">承認待ちのUI申請はありません。</li>`;
     return;
   }
   container.innerHTML = uiItemRequests.map(r => {
     const swatches = r.type === "theme" && r.colors
-      ? `<div style="display:flex; gap:4px; margin:4px 0;">${["bg","surface","text","accent","border"].map(k =>
-          `<span title="${k}" style="display:inline-block; width:18px; height:18px; border:1px solid #999; border-radius:4px; background:${escapeHtml(r.colors[k] || "#fff")}"></span>`).join("")}</div>`
+      ? `<div class="swatches">${["bg","surface","text","accent","border"].map(k =>
+          `<span title="${k}" style="background:${escapeHtml(r.colors[k] || "#fff")}"></span>`).join("")}</div>`
       : "";
-    const detail = r.type === "title" ? `称号「${escapeHtml(r.title || "")}」` : "テーマ（色は左のプレビュー色）";
+    const detail = r.type === "title" ? `称号「${escapeHtml(r.title || "")}」` : "テーマ";
     return `
-      <div class="stat-box left" style="margin-bottom: 10px;">
-        <div><span class="badge rarity-${escapeHtml(r.rarity || "R")}">${escapeHtml(r.rarity || "R")}</span> <strong>${escapeHtml(r.name || "")}</strong> <span class="badge">${r.type === "title" ? "称号" : "テーマ"}</span></div>
-        <div class="muted" style="margin: 4px 0;">${detail}／申請者：${escapeHtml(r.requestedByName || "不明")}</div>
-        ${swatches}
-        <button class="primary small" onclick="approveUiItemRequest('${r.id}')">承認する</button>
-        <button class="small" onclick="rejectUiItemRequest('${r.id}')">却下する</button>
-      </div>`;
+      <li class="item">
+        <div class="item-main">
+          <div><span class="badge rarity-${escapeHtml(r.rarity || "R")}">${escapeHtml(r.rarity || "R")}</span> <strong>${escapeHtml(r.name || "")}</strong> <span class="badge">${r.type === "title" ? "称号" : "テーマ"}</span></div>
+          <div class="muted">${detail}／申請者：${escapeHtml(r.requestedByName || "不明")}</div>
+          ${swatches}
+        </div>
+        <div class="item-actions">
+          <button class="primary small" onclick="approveUiItemRequest('${r.id}')">承認</button>
+          <button class="small" onclick="rejectUiItemRequest('${r.id}')">却下</button>
+        </div>
+      </li>`;
   }).join("");
 }
 
@@ -841,6 +917,8 @@ updateUiReqPreview();
 /* ====================== ランキング ====================== */
 
 window.loadRankingAndBattle = async function () {
+  const refreshBtn = document.getElementById("btn-refresh-ranking");
+  if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = "更新中…"; }
   try {
     const usersSnap = await getDocs(collection(db, "users"));
     const usersList = usersSnap.docs
@@ -891,6 +969,8 @@ window.loadRankingAndBattle = async function () {
   } catch (err) {
     document.getElementById("ranking-body").innerHTML =
       `<tr><td colspan="5" class="msg-err">読み込みに失敗しました：${escapeHtml(err.message)}</td></tr>`;
+  } finally {
+    if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = "更新"; }
   }
 };
 
@@ -901,21 +981,25 @@ function renderPendingList() {
   if (!container) return;
   document.getElementById("pending-count").textContent = pendingRequests.length;
   if (!isAdminUser()) {
-    container.innerHTML = `<p class="muted">承認・却下は管理者のみが行えます。</p>`;
+    container.innerHTML = `<li class="item-empty">承認・却下は管理者のみが行えます。</li>`;
     return;
   }
   if (pendingRequests.length === 0) {
-    container.innerHTML = `<p class="muted">承認待ちの申請はありません。</p>`;
+    container.innerHTML = `<li class="item-empty">承認待ちの申請はありません。</li>`;
     return;
   }
   container.innerHTML = pendingRequests
     .map(r => `
-      <div class="stat-box left" style="margin-bottom: 10px;">
-        <div><strong>${escapeHtml(r.en)}</strong>：${escapeHtml(r.ja)} <span class="badge">${r.mode === "spell" ? "スペル" : "選択"}</span></div>
-        <div class="muted" style="margin: 4px 0;">申請者：${escapeHtml(r.requestedByName || "不明")}</div>
-        <button class="primary small" onclick="approveWordRequest('${r.id}')">承認する</button>
-        <button class="small" onclick="rejectWordRequest('${r.id}')">却下する</button>
-      </div>
+      <li class="item">
+        <div class="item-main">
+          <div><strong>${escapeHtml(r.en)}</strong>：${escapeHtml(r.ja)} <span class="badge">${r.mode === "spell" ? "スペル" : "選択"}</span></div>
+          <div class="muted">申請者：${escapeHtml(r.requestedByName || "不明")}</div>
+        </div>
+        <div class="item-actions">
+          <button class="primary small" onclick="approveWordRequest('${r.id}')">承認</button>
+          <button class="small" onclick="rejectWordRequest('${r.id}')">却下</button>
+        </div>
+      </li>
     `)
     .join("");
 }
@@ -1016,8 +1100,10 @@ onAuthStateChanged(auth, async (user) => {
     game = null;
     stopGameTimer();
     gameSessionId++;
-    document.body.setAttribute("data-theme", "default");
+    resetThemeToDefault(); // 申請テーマの色（インラインのCSS変数）も一緒に戻す
     document.getElementById("auth-password").value = "";
+    document.getElementById("auth-show-password").checked = false;
+    togglePasswordVisibility(false);
     document.getElementById("gacha-result").innerHTML = "";
     updateTitleButton();
     if (currentScreen !== "login") showScreen("title");
