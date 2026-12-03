@@ -6,7 +6,13 @@ import {
   signOut,
   onAuthStateChanged,
   sendPasswordResetEmail,
-  sendEmailVerification
+  sendEmailVerification,
+  updatePassword,
+  updateEmail,
+  verifyBeforeUpdateEmail,
+  deleteUser,
+  EmailAuthProvider,
+  reauthenticateWithCredential
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {
   getFirestore,
@@ -46,6 +52,8 @@ let pendingRequests = [];
 let uiItemRequests = [];
 let uiItemsCache = [];
 let pendingNickname = ""; // 新規登録時の表示名（onAuthStateChanged側のプロフィール作成で使う）
+let gachaEventsCache = []; // 期間限定ガチャ設定（Firestore gachaEvents）
+let bulkBusy = false; // 全承認／全却下の二重実行防止
 
 // 単語申請の承認・却下ができる管理者（Firebase Authのメールアドレスで判定）
 const ADMIN_EMAIL = "mei.kome.yh.1230@gmail.com";
@@ -55,7 +63,7 @@ function isAdminUser() {
 
 /* ====================== 画面遷移 ====================== */
 
-const SCREENS = ["title", "login", "menu", "game"];
+const SCREENS = ["title", "login", "menu", "game", "gacha", "account"];
 let currentScreen = "title";
 
 window.showScreen = function (name) {
@@ -101,6 +109,36 @@ function resetThemeToDefault() {
   try { localStorage.removeItem(THEME_CACHE_KEY); } catch (e) {}
 }
 
+/* ---------- 名前の背景帯（テーマ連動）／称号の背景帯（レア度連動） ---------- */
+// ランキングの他ユーザーは users ドキュメントの equippedTheme から帯色を決める。
+// 組み込みテーマは下表、カスタムテーマ（申請→承認）は uiItems の colors を使う。
+const THEME_BAND_COLORS = {
+  default: { bg: "#eef1fb", text: "#1e293b", accent: "#4f46e5" },
+  washi: { bg: "#efe7d6", text: "#2c241b", accent: "#b45309" },
+  chalkboard: { bg: "#284936", text: "#f8fafc", accent: "#facc15" },
+  cyber: { bg: "#1e293b", text: "#e2e8f0", accent: "#06b6d4" },
+  aurora: { bg: "#123524", text: "#f0fdf4", accent: "#34d399" },
+  galaxy: { bg: "#1e1b4b", text: "#ede9fe", accent: "#a78bfa" },
+  "royale-gold": { bg: "#fde68a", text: "#451a03", accent: "#b45309" }
+};
+function themeBandColors(themeName) {
+  if (THEME_BAND_COLORS[themeName]) return THEME_BAND_COLORS[themeName];
+  const item = uiItemsCache.find(i => i.type === "theme" && i.theme === themeName);
+  if (item?.colors) {
+    return { bg: item.colors.accent || "#eef1fb", text: item.colors.accentText || "#ffffff", accent: item.colors.accent || "#999999" };
+  }
+  return THEME_BAND_COLORS.default;
+}
+function nameBandHtml(name, themeName) {
+  const b = themeBandColors(themeName || "default");
+  return `<span class="name-band" style="background:${escapeHtml(b.bg)};color:${escapeHtml(b.text)};border-color:${escapeHtml(b.accent)}">${escapeHtml(name)}</span>`;
+}
+function titleBandHtml(titleText) {
+  const item = uiItemsCache.find(i => i.type === "title" && i.title === titleText);
+  const rarity = item?.rarity || "N";
+  return `<span class="badge title-band rarity-${escapeHtml(rarity)}">${escapeHtml(titleText)}</span>`;
+}
+
 function applyEquippedUI(profile) {
   const equippedTheme = profile?.equippedTheme || "default";
   const equippedTitle = profile?.equippedTitle || "見習い単語ハンター";
@@ -114,10 +152,13 @@ function applyEquippedUI(profile) {
     }
   }
   // マスターデータ読み込み前（カスタムテーマの色がまだ分からない間）はキャッシュを上書きしない
-  if (themeItem || ["default", "washi", "chalkboard", "cyber"].includes(equippedTheme)) {
+  if (themeItem || ["default", "washi", "chalkboard", "cyber", "aurora", "galaxy", "royale-gold"].includes(equippedTheme)) {
     cacheTheme(equippedTheme, themeItem?.colors);
   }
-  document.getElementById("badge-title").textContent = equippedTitle;
+  const badgeEl = document.getElementById("badge-title");
+  badgeEl.textContent = equippedTitle;
+  const equippedTitleItem = uiItemsCache.find(i => i.type === "title" && i.title === equippedTitle);
+  badgeEl.className = "badge title-band rarity-" + (equippedTitleItem?.rarity || "N");
 }
 
 function renderProfileUI() {
@@ -131,6 +172,15 @@ function renderProfileUI() {
   document.getElementById("stat-clears").textContent = userProfile.clears ?? 0;
   document.getElementById("stat-items").textContent = (userProfile.ownedItems || STARTER_ITEM_IDS).length;
   document.getElementById("btn-pull-gacha").disabled = tickets <= 0;
+  const btn10 = document.getElementById("btn-pull-gacha10");
+  if (btn10) btn10.disabled = tickets < 10;
+  const nameEl = document.getElementById("disp-name");
+  const band = themeBandColors(userProfile.equippedTheme || "default");
+  nameEl.classList.add("name-band");
+  nameEl.style.background = band.bg;
+  nameEl.style.color = band.text;
+  nameEl.style.borderColor = band.accent;
+  renderGachaScreen();
   document.getElementById("gacha-hint").textContent =
     tickets > 0 ? `チケット残り ${tickets} 枚` : "チケットがありません。単語学習で3問以上正解すると1枚もらえます。";
   renderInventory();
@@ -146,6 +196,7 @@ async function ensureUserProfile(user, nicknameInput = "") {
       tickets: 2,
       score: 0,
       clears: 0,
+      battles: 0,
       equippedTheme: "default",
       equippedTitle: "見習い単語ハンター",
       ownedItems: [...STARTER_ITEM_IDS]
@@ -187,9 +238,18 @@ async function loadMasterData() {
   const uiReqSnap = await getDocs(collection(db, "uiItemRequests"));
   uiItemRequests = uiReqSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+  // 期間限定ガチャ設定（コレクション未作成／ルール未反映でも本体は止めない）
+  try {
+    const evSnap = await getDocs(collection(db, "gachaEvents"));
+    gachaEventsCache = evSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    gachaEventsCache = [];
+  }
+
   renderWordsList();
   renderPendingList();
   renderUiItemRequests();
+  renderGachaEventList();
   renderInventory();
   // カスタムテーマの色データが揃ったので、装備中テーマを正しく反映し直す
   if (userProfile) applyEquippedUI(userProfile);
@@ -283,6 +343,8 @@ function authErrorMessage(err) {
       return "このメールアドレスは既に登録されています";
     case "auth/weak-password":
       return "パスワードは6文字以上にしてください";
+    case "auth/requires-recent-login":
+      return "再認証が必要です。一度ログアウトして再ログインしてからお試しください";
     case "auth/too-many-requests":
       return "試行回数が多すぎます。しばらく待ってから再度お試しください";
     case "auth/network-request-failed":
@@ -378,17 +440,63 @@ window.togglePasswordVisibility = function (show) {
 /* ====================== メニューのタブ ====================== */
 
 window.switchTab = function (tabName) {
-  const tabs = ["play", "gacha", "ranking", "manage"];
+  // ガチャはパネルではなく独立画面（screen-gacha）へ遷移する
+  if (tabName === "gacha") {
+    openGacha();
+    return;
+  }
+  const tabs = ["play", "ranking", "manage"];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     btn.classList.toggle("active-tab", t === tabName);
     btn.setAttribute("aria-selected", t === tabName ? "true" : "false");
     document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tabName);
   });
+  const gachaBtn = document.getElementById("tab-gacha");
+  if (gachaBtn) {
+    gachaBtn.classList.remove("active-tab");
+    gachaBtn.setAttribute("aria-selected", "false");
+  }
   if (tabName === "ranking") {
     loadRankingAndBattle();
   }
 };
+
+/* ====================== ガチャ画面（独立） ====================== */
+
+window.openGacha = function () {
+  renderGachaScreen();
+  showScreen("gacha");
+};
+
+window.backFromGacha = function () {
+  showScreen("menu");
+};
+
+// 現在開催中の期間限定ガチャ（有効かつ期間内）を返す。なければ null
+function activeGachaEvent(now = new Date()) {
+  return gachaEventsCache.find(ev =>
+    ev.enabled !== false && ev.startAt && ev.endAt &&
+    new Date(ev.startAt) <= now && now <= new Date(ev.endAt)
+  ) || null;
+}
+
+function renderGachaScreen() {
+  const box = document.getElementById("limited-gacha-box");
+  if (!box) return;
+  const ev = activeGachaEvent();
+  box.classList.toggle("hidden", !ev);
+  if (ev) {
+    document.getElementById("limited-gacha-name").textContent = ev.name || "期間限定ガチャ";
+    document.getElementById("limited-gacha-period").textContent =
+      `${new Date(ev.startAt).toLocaleString()} 〜 ${new Date(ev.endAt).toLocaleString()}`;
+  }
+  const tickets = userProfile?.tickets ?? 0;
+  const b1 = document.getElementById("btn-pull-limited");
+  if (b1) b1.disabled = tickets < 1;
+  const b10 = document.getElementById("btn-pull-limited10");
+  if (b10) b10.disabled = tickets < 10;
+}
 
 /* ====================== ゲーム（独立画面） ====================== */
 
@@ -512,8 +620,11 @@ function renderQuestion() {
   `;
 
   if (q.isSpell) {
+    const firstLetter = (q.en || "").charAt(0);
     html += `
+      <div class="spell-hint">ヒント：答えの1文字目は <span class="spell-first">${escapeHtml(firstLetter)}</span> です（解答は全文を入力してください）</div>
       <div class="inline-form" style="margin-top: 14px;">
+        <span class="spell-first" aria-hidden="true">${escapeHtml(firstLetter)}</span>
         <input type="text" id="spell-answer-input" placeholder="英単語を入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter') submitSpell()" />
         <button class="primary" id="spell-submit-btn" onclick="submitSpell()">解答する</button>
       </div>
@@ -676,6 +787,8 @@ async function finishStudy() {
     });
     const status = document.getElementById("game-save-status");
     if (status && game === g) status.textContent = "保存しました";
+    const granted = await grantMilestoneRewards();
+    if (granted.length) showRewardToast(granted);
   } catch (err) {
     const status = document.getElementById("game-save-status");
     if (status && game === g) status.innerHTML = `<span class="msg-err">結果の保存に失敗しました：${escapeHtml(err.message)}</span>`;
@@ -717,36 +830,111 @@ async function finishBattle() {
     });
 
     const nextTotalScore = (userProfile.score ?? 0) + battleScore;
-    await updateDoc(doc(db, "users", currentUser.uid), { score: nextTotalScore });
+    const nextBattles = (userProfile.battles ?? 0) + 1;
+    await updateDoc(doc(db, "users", currentUser.uid), { score: nextTotalScore, battles: nextBattles });
     userProfile.score = nextTotalScore;
+    userProfile.battles = nextBattles;
     renderProfileUI();
 
     const status = document.getElementById("game-save-status");
     if (status && game === g) status.innerHTML = `<span class="msg-ok">ランキングに保存しました</span>`;
+    const granted = await grantMilestoneRewards();
+    if (granted.length) showRewardToast(granted);
   } catch (err) {
     const status = document.getElementById("game-save-status");
     if (status && game === g) status.innerHTML = `<span class="msg-err">保存に失敗しました：${escapeHtml(err.message)}</span>`;
   }
 }
 
+/* ====================== 行動報酬の称号 ====================== */
+
+// ui-items.js の rewardOnly アイテムを、現在の累計（クリア数／スコア／対戦回数）と照合して
+// 未所持で条件を満たしたものを付与する。付与は一度だけ（ownedItems に入れば再付与されない）。
+async function grantMilestoneRewards() {
+  if (!currentUser || !userProfile) return [];
+  const owned = new Set(userProfile.ownedItems || STARTER_ITEM_IDS);
+  const stats = {
+    clears: userProfile.clears ?? 0,
+    score: userProfile.score ?? 0,
+    battles: userProfile.battles ?? 0
+  };
+  const granted = [];
+  for (const item of uiItemsCache) {
+    if (!item.rewardOnly || !item.reward) continue;
+    if (owned.has(item.id)) continue;
+    if ((stats[item.reward.kind] ?? 0) >= item.reward.threshold) {
+      owned.add(item.id);
+      granted.push(item);
+    }
+  }
+  if (granted.length === 0) return [];
+  userProfile.ownedItems = Array.from(owned);
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), { ownedItems: userProfile.ownedItems });
+  } catch (e) { /* 保存に失敗しても表示は続行する */ }
+  renderProfileUI();
+  return granted;
+}
+
+let rewardToastTimer = null;
+function showRewardToast(granted) {
+  const toast = document.getElementById("reward-toast");
+  if (!toast) return;
+  toast.innerHTML = "🎉 行動報酬の称号を獲得！<br>" +
+    granted.map(i => `「${escapeHtml(i.title || i.name)}」`).join("　");
+  toast.classList.remove("hidden");
+  clearTimeout(rewardToastTimer);
+  rewardToastTimer = setTimeout(() => toast.classList.add("hidden"), 5000);
+}
+
 /* ====================== ガチャ ====================== */
 
-window.pullGacha = async function () {
-  if (!currentUser || !userProfile || (userProfile.tickets ?? 0) <= 0) return;
-  const btn = document.getElementById("btn-pull-gacha");
-  btn.disabled = true; // 連打による二重消費を防ぐ
+// 排出プール設計:
+//   通常ガチャ … uiItems のうち limitedOnly（限定専用）と rewardOnly（行動報酬）を除いた全アイテムから均等抽選
+//   限定ガチャ … 通常プールに加え、1%の確率で特別テーマ（limitedOnly）枠が当選し、
+//                 特別テーマの中から均等に1つ排出される（残り99%は通常プールから抽選）
+function drawGachaItem(limited) {
+  const specials = uiItemsCache.filter(i => i.limitedOnly);
+  if (limited && specials.length > 0 && Math.random() < 0.01) {
+    return { item: specials[Math.floor(Math.random() * specials.length)], special: true };
+  }
+  const pool = uiItemsCache.filter(i => !i.limitedOnly && !i.rewardOnly);
+  if (pool.length === 0) return { item: null, special: false };
+  return { item: pool[Math.floor(Math.random() * pool.length)], special: false };
+}
 
-  const pool = uiItemsCache;
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+window.pullGacha = async function (count = 1, limited = false) {
+  if (!currentUser || !userProfile) return;
+  if (limited && !activeGachaEvent()) {
+    alert("期間限定ガチャは開催期間中のみ引けます。");
+    return;
+  }
+  const tickets = userProfile.tickets ?? 0;
+  if (tickets < count) return;
+
+  const btnIds = ["btn-pull-gacha", "btn-pull-gacha10", "btn-pull-limited", "btn-pull-limited10"];
+  btnIds.forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
 
   const owned = new Set(userProfile.ownedItems || STARTER_ITEM_IDS);
-  const isDuplicate = owned.has(picked.id);
-  owned.add(picked.id);
+  const results = [];
+  let bonusTotal = 0;
+  for (let n = 0; n < count; n++) {
+    const { item, special } = drawGachaItem(limited);
+    if (!item) continue;
+    const isDuplicate = owned.has(item.id);
+    owned.add(item.id);
+    const bonus = isDuplicate ? 30 : 100; // 既存の重複ボーナス（所持済み30pt／新規100pt）
+    bonusTotal += bonus;
+    results.push({ item, special, isDuplicate, bonus });
+  }
+  if (results.length === 0) {
+    renderProfileUI();
+    renderGachaScreen();
+    return;
+  }
 
-  const nextTickets = (userProfile.tickets ?? 0) - 1;
-  const bonusScore = isDuplicate ? 30 : 100;
-  const nextScore = (userProfile.score ?? 0) + bonusScore;
-
+  const nextTickets = tickets - count;
+  const nextScore = (userProfile.score ?? 0) + bonusTotal;
   try {
     await updateDoc(doc(db, "users", currentUser.uid), {
       tickets: nextTickets,
@@ -757,6 +945,7 @@ window.pullGacha = async function () {
     document.getElementById("gacha-result").innerHTML =
       `<span class="msg-err">ガチャに失敗しました：${escapeHtml(err.message)}</span>`;
     renderProfileUI();
+    renderGachaScreen();
     return;
   }
 
@@ -764,13 +953,20 @@ window.pullGacha = async function () {
   userProfile.score = nextScore;
   userProfile.ownedItems = Array.from(owned);
   renderProfileUI();
+  renderGachaScreen();
 
   document.getElementById("gacha-result").innerHTML = `
-    <div class="gacha-got">
-      <span class="badge rarity-${escapeHtml(picked.rarity || "N")}">${escapeHtml(picked.rarity || "N")}</span>
-      <h3>${escapeHtml(picked.name)}</h3>
-      <div>${isDuplicate ? `すでに所持済みのため、ボーナス <strong>+${bonusScore} pt</strong> に変換されました！` : `<span class="msg-ok">新しいUIアイテムを獲得！（+${bonusScore} pt）</span>`}</div>
-      ${isDuplicate ? "" : `<button class="primary" style="margin-top: 10px;" onclick="equipItem('${escapeHtml(picked.id)}')">今すぐ装備する</button>`}
+    <div class="gacha-results ${count > 1 ? "multi" : ""}">
+      ${results.map(r => `
+        <div class="gacha-card rarity-${escapeHtml(r.item.rarity || "N")} ${r.special ? "special-hit" : ""}">
+          <span class="badge rarity-${escapeHtml(r.item.rarity || "N")}">${escapeHtml(r.item.rarity || "N")}</span>
+          ${r.special ? `<div class="special-label">✨ 特別テーマ当選！（1%枠）</div>` : ""}
+          <h3>${escapeHtml(r.item.name)}</h3>
+          <div>${r.isDuplicate
+            ? `すでに所持済みのため、ボーナス <strong>+${r.bonus} pt</strong> に変換されました！`
+            : `<span class="msg-ok">新しいアイテムを獲得！（+${r.bonus} pt）</span>`}</div>
+          ${r.isDuplicate ? "" : `<button class="primary small" style="margin-top: 8px;" onclick="equipItem('${escapeHtml(r.item.id)}')">今すぐ装備する</button>`}
+        </div>`).join("")}
     </div>
   `;
 };
@@ -854,6 +1050,13 @@ function renderUiItemRequests() {
   const container = document.getElementById("ui-pending-list");
   if (!container) return;
   document.getElementById("ui-pending-count").textContent = uiItemRequests.length;
+  const uiBulkEl = document.getElementById("ui-bulk-actions");
+  if (uiBulkEl) {
+    uiBulkEl.innerHTML = (isAdminUser() && uiItemRequests.length > 0)
+      ? `<button class="primary small" onclick="approveAllUiItemRequests()" ${bulkBusy ? "disabled" : ""}>全て承認（${uiItemRequests.length}件）</button>
+         <button class="small" onclick="rejectAllUiItemRequests()" ${bulkBusy ? "disabled" : ""}>全て却下</button>`
+      : "";
+  }
   if (!isAdminUser()) {
     container.innerHTML = `<li class="item-empty">承認・却下は管理者のみが行えます。</li>`;
     return;
@@ -883,7 +1086,7 @@ function renderUiItemRequests() {
   }).join("");
 }
 
-window.approveUiItemRequest = async function (requestId) {
+window.approveUiItemRequest = async function (requestId, reload = true) {
   if (!isAdminUser()) { alert("承認は管理者のみが行えます。"); return; }
   const reqItem = uiItemRequests.find(r => r.id === requestId);
   if (!reqItem) return;
@@ -894,21 +1097,113 @@ window.approveUiItemRequest = async function (requestId) {
   try {
     await setDoc(doc(db, "uiItems", itemId), item);
     await deleteDoc(doc(db, "uiItemRequests", requestId));
-    await loadMasterData();
+    if (reload) await loadMasterData();
   } catch (err) {
     alert("承認に失敗しました：" + err.message);
   }
 };
 
-window.rejectUiItemRequest = async function (requestId) {
+window.rejectUiItemRequest = async function (requestId, reload = true) {
   if (!isAdminUser()) { alert("却下は管理者のみが行えます。"); return; }
   try {
     await deleteDoc(doc(db, "uiItemRequests", requestId));
-    await loadMasterData();
+    if (reload) await loadMasterData();
   } catch (err) {
     alert("却下に失敗しました：" + err.message);
   }
 };
+
+window.approveAllUiItemRequests = async function () {
+  if (!isAdminUser() || bulkBusy || uiItemRequests.length === 0) return;
+  bulkBusy = true;
+  renderUiItemRequests();
+  try {
+    for (const r of [...uiItemRequests]) await approveUiItemRequest(r.id, false);
+  } finally {
+    bulkBusy = false;
+    await loadMasterData();
+  }
+};
+
+window.rejectAllUiItemRequests = async function () {
+  if (!isAdminUser() || bulkBusy || uiItemRequests.length === 0) return;
+  bulkBusy = true;
+  renderUiItemRequests();
+  try {
+    for (const r of [...uiItemRequests]) await rejectUiItemRequest(r.id, false);
+  } finally {
+    bulkBusy = false;
+    await loadMasterData();
+  }
+};
+
+/* ====================== 期間限定ガチャの設定（管理者） ====================== */
+
+window.saveGachaEvent = async function () {
+  const msg = document.getElementById("gacha-event-msg");
+  if (!isAdminUser()) {
+    msg.innerHTML = `<span class="msg-err">保存は管理者のみが行えます。</span>`;
+    return;
+  }
+  const name = document.getElementById("event-name").value.trim();
+  const start = document.getElementById("event-start").value;
+  const end = document.getElementById("event-end").value;
+  const enabled = document.getElementById("event-enabled").checked;
+  if (!name || !start || !end) {
+    msg.innerHTML = `<span class="msg-err">名前・開始・終了をすべて入力してください。</span>`;
+    return;
+  }
+  if (new Date(start) >= new Date(end)) {
+    msg.innerHTML = `<span class="msg-err">終了日時は開始日時より後にしてください。</span>`;
+    return;
+  }
+  try {
+    await addDoc(collection(db, "gachaEvents"), {
+      name,
+      startAt: new Date(start).toISOString(),
+      endAt: new Date(end).toISOString(),
+      enabled,
+      createdAt: serverTimestamp()
+    });
+    msg.innerHTML = `<span class="msg-ok">限定ガチャ「${escapeHtml(name)}」を保存しました。</span>`;
+    await loadMasterData();
+  } catch (err) {
+    msg.innerHTML = `<span class="msg-err">保存に失敗しました：${escapeHtml(err.message)}</span>`;
+  }
+};
+
+window.deleteGachaEvent = async function (id) {
+  if (!isAdminUser()) { alert("削除は管理者のみが行えます。"); return; }
+  try {
+    await deleteDoc(doc(db, "gachaEvents", id));
+    await loadMasterData();
+  } catch (err) {
+    alert("削除に失敗しました：" + err.message);
+  }
+};
+
+function renderGachaEventList() {
+  const el = document.getElementById("gacha-event-list");
+  if (!el) return;
+  if (!isAdminUser()) {
+    el.innerHTML = `<li class="item-empty">設定の表示・変更は管理者のみです。</li>`;
+    return;
+  }
+  if (gachaEventsCache.length === 0) {
+    el.innerHTML = `<li class="item-empty">限定ガチャは未設定です。</li>`;
+    return;
+  }
+  el.innerHTML = gachaEventsCache.map(ev => `
+    <li class="item">
+      <div class="item-main">
+        <strong>${escapeHtml(ev.name || "期間限定ガチャ")}</strong>
+        <div class="muted">${ev.startAt ? new Date(ev.startAt).toLocaleString() : "?"} 〜 ${ev.endAt ? new Date(ev.endAt).toLocaleString() : "?"}／${ev.enabled === false ? "無効" : "有効"}</div>
+      </div>
+      <div class="item-actions">
+        <button class="small" onclick="deleteGachaEvent('${ev.id}')">削除</button>
+      </div>
+    </li>`).join("");
+}
 
 // 色ピッカーのプレビュー連動
 document.querySelectorAll(".ui-color-input").forEach(el => el.addEventListener("input", updateUiReqPreview));
@@ -926,14 +1221,15 @@ window.loadRankingAndBattle = async function () {
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
     const medals = ["🥇", "🥈", "🥉"];
+    const themeByUid = new Map(usersList.map(u => [u.id, u.equippedTheme || "default"]));
     document.getElementById("ranking-body").innerHTML = usersList.length === 0
       ? `<tr><td colspan="5" class="empty">まだプレイヤーがいません</td></tr>`
       : usersList
           .map((u, i) => `
             <tr class="${u.id === currentUser?.uid ? "me" : ""}">
               <td><strong>${medals[i] || "#" + (i + 1)}</strong></td>
-              <td>${escapeHtml(u.nickname || "プレイヤー")}${u.id === currentUser?.uid ? " （あなた）" : ""}</td>
-              <td><span class="badge">${escapeHtml(u.equippedTitle || "見習い単語ハンター")}</span></td>
+              <td>${nameBandHtml(u.nickname || "プレイヤー", u.equippedTheme || "default")}${u.id === currentUser?.uid ? " （あなた）" : ""}</td>
+              <td>${titleBandHtml(u.equippedTitle || "見習い単語ハンター")}</td>
               <td><strong>${u.score ?? 0} pt</strong></td>
               <td>${u.clears ?? 0} 回</td>
             </tr>
@@ -958,7 +1254,7 @@ window.loadRankingAndBattle = async function () {
           .map(b => {
             return `
               <tr class="${b.uid === currentUser?.uid ? "me" : ""}">
-                <td>${escapeHtml(b.nickname || "プレイヤー")}</td>
+                <td>${nameBandHtml(b.nickname || "プレイヤー", themeByUid.get(b.uid) || "default")}</td>
                 <td><strong>${b.score ?? 0} pt</strong></td>
                 <td>${b.correct ?? 0} / ${b.total ?? 5}</td>
                 <td>${b.seconds ?? "-"} 秒</td>
@@ -980,6 +1276,13 @@ function renderPendingList() {
   const container = document.getElementById("pending-list");
   if (!container) return;
   document.getElementById("pending-count").textContent = pendingRequests.length;
+  const wordBulkEl = document.getElementById("word-bulk-actions");
+  if (wordBulkEl) {
+    wordBulkEl.innerHTML = (isAdminUser() && pendingRequests.length > 0)
+      ? `<button class="primary small" onclick="approveAllWordRequests()" ${bulkBusy ? "disabled" : ""}>全て承認（${pendingRequests.length}件）</button>
+         <button class="small" onclick="rejectAllWordRequests()" ${bulkBusy ? "disabled" : ""}>全て却下</button>`
+      : "";
+  }
   if (!isAdminUser()) {
     container.innerHTML = `<li class="item-empty">承認・却下は管理者のみが行えます。</li>`;
     return;
@@ -1044,26 +1347,50 @@ window.addNewWord = async function () {
   }
 };
 
-window.approveWordRequest = async function (id) {
+window.approveWordRequest = async function (id, reload = true) {
   if (!isAdminUser()) { alert("承認は管理者のみが行えます。"); return; }
   const req = pendingRequests.find(r => r.id === id);
   if (!req) return;
   try {
     await addDoc(collection(db, "words"), { en: req.en, ja: req.ja, mode: req.mode });
     await deleteDoc(doc(db, "wordRequests", id));
-    await loadMasterData();
+    if (reload) await loadMasterData();
   } catch (err) {
     alert("承認に失敗しました：" + err.message);
   }
 };
 
-window.rejectWordRequest = async function (id) {
+window.rejectWordRequest = async function (id, reload = true) {
   if (!isAdminUser()) { alert("却下は管理者のみが行えます。"); return; }
   try {
     await deleteDoc(doc(db, "wordRequests", id));
-    await loadMasterData();
+    if (reload) await loadMasterData();
   } catch (err) {
     alert("却下に失敗しました：" + err.message);
+  }
+};
+
+window.approveAllWordRequests = async function () {
+  if (!isAdminUser() || bulkBusy || pendingRequests.length === 0) return;
+  bulkBusy = true;
+  renderPendingList();
+  try {
+    for (const r of [...pendingRequests]) await approveWordRequest(r.id, false);
+  } finally {
+    bulkBusy = false;
+    await loadMasterData();
+  }
+};
+
+window.rejectAllWordRequests = async function () {
+  if (!isAdminUser() || bulkBusy || pendingRequests.length === 0) return;
+  bulkBusy = true;
+  renderPendingList();
+  try {
+    for (const r of [...pendingRequests]) await rejectWordRequest(r.id, false);
+  } finally {
+    bulkBusy = false;
+    await loadMasterData();
   }
 };
 
@@ -1075,6 +1402,130 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* ====================== アカウント設定 ====================== */
+
+window.openAccount = function () {
+  if (!currentUser) return;
+  document.getElementById("acct-nickname").value = userProfile?.nickname || "";
+  document.getElementById("acct-current-email").textContent = currentUser.email || "";
+  document.getElementById("account-msg").innerHTML = "";
+  deleteAccountArmed = false;
+  const delBtn = document.getElementById("btn-delete-account");
+  if (delBtn) delBtn.textContent = "アカウントを削除する";
+  showScreen("account");
+};
+
+window.backFromAccount = function () {
+  showScreen("menu");
+};
+
+function accountMsg(html) {
+  document.getElementById("account-msg").innerHTML = html;
+}
+
+// メール／パスワード変更と削除の前に、現在のパスワードで再認証する
+async function reauthenticateCurrentUser() {
+  const pw = document.getElementById("acct-current-password").value;
+  if (!pw) throw new Error("現在のパスワードを入力してください。");
+  const credential = EmailAuthProvider.credential(currentUser.email, pw);
+  await reauthenticateWithCredential(currentUser, credential);
+}
+
+function accountErrorText(prefix, err) {
+  if (err?.code === "auth/requires-recent-login") {
+    return `${prefix}：再認証が必要です。現在のパスワードを入力してからもう一度お試しください（解消しない場合は一度ログアウトして再ログインしてください）。`;
+  }
+  return `${prefix}：${authErrorMessage(err)}`;
+}
+
+window.changeNickname = async function () {
+  if (!currentUser || !userProfile) return;
+  const name = document.getElementById("acct-nickname").value.trim();
+  if (!name) {
+    accountMsg(`<span class="msg-err">ニックネームを入力してください。</span>`);
+    return;
+  }
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), { nickname: name });
+    userProfile.nickname = name;
+    renderProfileUI();
+    accountMsg(`<span class="msg-ok">ニックネームを「${escapeHtml(name)}」に変更しました。</span>`);
+  } catch (err) {
+    accountMsg(`<span class="msg-err">変更に失敗しました：${escapeHtml(err.message)}</span>`);
+  }
+};
+
+window.changeEmail = async function () {
+  if (!currentUser) return;
+  const newEmail = document.getElementById("acct-new-email").value.trim();
+  if (!newEmail) {
+    accountMsg(`<span class="msg-err">新しいメールアドレスを入力してください。</span>`);
+    return;
+  }
+  try {
+    await reauthenticateCurrentUser();
+    if (typeof verifyBeforeUpdateEmail === "function") {
+      // 確認リンクを開くまで実際のアドレスは変わらない（Firebase推奨フロー）
+      await verifyBeforeUpdateEmail(currentUser, newEmail);
+      accountMsg(`<span class="msg-ok">確認メールを ${escapeHtml(newEmail)} に送信しました。メール内のリンクを開くと変更が完了します。</span>`);
+    } else {
+      await updateEmail(currentUser, newEmail);
+      document.getElementById("acct-current-email").textContent = newEmail;
+      accountMsg(`<span class="msg-ok">メールアドレスを変更しました。</span>`);
+    }
+  } catch (err) {
+    accountMsg(`<span class="msg-err">${escapeHtml(accountErrorText("メールアドレス変更に失敗しました", err))}</span>`);
+  }
+};
+
+window.changePassword = async function () {
+  if (!currentUser) return;
+  const newPw = document.getElementById("acct-new-password").value;
+  if (!newPw || newPw.length < 6) {
+    accountMsg(`<span class="msg-err">新しいパスワードは6文字以上にしてください。</span>`);
+    return;
+  }
+  try {
+    await reauthenticateCurrentUser();
+    await updatePassword(currentUser, newPw);
+    document.getElementById("acct-new-password").value = "";
+    document.getElementById("acct-current-password").value = "";
+    accountMsg(`<span class="msg-ok">パスワードを変更しました。</span>`);
+  } catch (err) {
+    accountMsg(`<span class="msg-err">${escapeHtml(accountErrorText("パスワード変更に失敗しました", err))}</span>`);
+  }
+};
+
+// 削除は2段階方式（1回押しで確認状態、3秒以内にもう1回押しで実行）
+let deleteAccountArmed = false;
+let deleteAccountArmTimer = null;
+window.deleteAccount = async function () {
+  if (!currentUser) return;
+  const btn = document.getElementById("btn-delete-account");
+  if (!deleteAccountArmed) {
+    deleteAccountArmed = true;
+    if (btn) btn.textContent = "本当に削除しますか？（元に戻せません）";
+    clearTimeout(deleteAccountArmTimer);
+    deleteAccountArmTimer = setTimeout(() => {
+      deleteAccountArmed = false;
+      if (btn) btn.textContent = "アカウントを削除する";
+    }, 3000);
+    return;
+  }
+  deleteAccountArmed = false;
+  clearTimeout(deleteAccountArmTimer);
+  if (btn) { btn.disabled = true; btn.textContent = "削除中…"; }
+  try {
+    await reauthenticateCurrentUser();
+    await deleteDoc(doc(db, "users", currentUser.uid));
+    await deleteUser(currentUser);
+    // 成功すると onAuthStateChanged が未ログイン状態になり、タイトル画面へ戻る
+  } catch (err) {
+    if (btn) { btn.disabled = false; btn.textContent = "アカウントを削除する"; }
+    accountMsg(`<span class="msg-err">${escapeHtml(accountErrorText("アカウント削除に失敗しました", err))}</span>`);
+  }
+};
+
 /* ====================== 認証状態の監視 ====================== */
 
 onAuthStateChanged(auth, async (user) => {
@@ -1085,6 +1536,8 @@ onAuthStateChanged(auth, async (user) => {
       pendingNickname = "";
       await loadMasterData();
       await loadRankingAndBattle();
+      const grantedOnLogin = await grantMilestoneRewards();
+      if (grantedOnLogin.length) showRewardToast(grantedOnLogin);
     } catch (err) {
       document.getElementById("auth-message").innerHTML =
         `<span class="msg-err">データの読み込みに失敗しました：${escapeHtml(err.message)}</span>`;
