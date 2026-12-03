@@ -26,7 +26,7 @@ export function startGame({ mode, folderId, count }) {
     const wanted = Number(count);
     size = wanted === 0 ? pool.length : Math.min(Math.max(1, wanted || 5), pool.length);
   } else if (!state.words.some(w => w.en && w.ja)) {
-    return toast("単語がまだ登録されていません。単語帳から申請してください。", "error");
+    return toast("単語がまだ登録されていません。マイページの「申請」から追加できます。", "error");
   }
   endSession();
   game = {
