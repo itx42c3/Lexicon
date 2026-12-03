@@ -28,7 +28,15 @@ export function bandColors(name) {
   return { bg: safeColor(c.accent, "#e6ebf8"), text: safeColor(c.accentText, "#ffffff"), accent: safeColor(c.accent, "#999999") };
 }
 
+// 期間限定テーマは、専用のネームプレートと動く背景を持つ
+const LIMITED = {
+  aurora: { fx: { ribbon: 4, star: 24 } },
+  galaxy: { fx: { nebula: 1, star: 70, meteor: 3 } },
+  "royale-gold": { fx: { ray: 1, spark: 34 } }
+};
+
 export function nameBand(name, theme) {
+  if (Object.hasOwn(LIMITED, theme)) return `<span class="name-band plate plate-${theme}"><span>${esc(name)}</span></span>`;
   const b = bandColors(theme || "default");
   return `<span class="name-band" style="background:${b.bg};color:${b.text};border-color:${b.accent}">${esc(name)}</span>`;
 }
@@ -46,8 +54,26 @@ const isDark = hex => {
   return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128;
 };
 
+// 背景アニメーション。テーマが変わったときだけ作り直す
+function setBackdrop(theme) {
+  let layer = document.getElementById("theme-fx");
+  const fx = Object.hasOwn(LIMITED, theme) ? LIMITED[theme].fx : null;
+  if (layer?.dataset.fx === theme) return;
+  layer?.remove();
+  if (!fx) return;
+  layer = document.createElement("div");
+  layer.id = "theme-fx";
+  layer.dataset.fx = theme;
+  layer.setAttribute("aria-hidden", "true");
+  const rand = () => Math.random().toFixed(3);
+  layer.innerHTML = Object.entries(fx).map(([kind, n]) => Array.from({ length: n }, (_, i) =>
+    `<i class="fx-${kind}" style="--i:${i};--x:${rand()};--y:${rand()};--r:${rand()}"></i>`).join("")).join("");
+  document.body.prepend(layer);
+}
+
 function setTheme(theme, colors) {
   const body = document.body;
+  setBackdrop(theme);
   body.dataset.theme = theme;
   for (const [, v] of VAR_KEYS) body.style.removeProperty(v);
   body.style.removeProperty("color-scheme");

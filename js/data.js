@@ -6,6 +6,7 @@ import {
 import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
 import { state, emit, ownedIds, folderWords } from "./state.js";
 import { DEFAULT_TITLE } from "./logic.js";
+import { applyPlay, applyClaim } from "./rewards.js";
 
 const userRef = () => doc(db, "users", state.user.uid);
 const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -107,6 +108,30 @@ export async function grantMilestones() {
   emit();
   return granted;
 }
+
+/* ---------- ミッション・マンスリーマップ ---------- */
+
+// 別端末の進行を上書きしないよう、読んでから書く
+async function updateProgress(compute) {
+  const uid = state.user.uid;
+  const ref = userRef();
+  const outcome = await runTransaction(db, async tx => {
+    const data = (await tx.get(ref)).data() || {};
+    const next = compute(data);
+    if (next) tx.update(ref, next.patch);
+    return next;
+  });
+  if (outcome && state.profile && state.user?.uid === uid) {
+    Object.assign(state.profile, outcome.patch);
+    emit();
+  }
+  return outcome;
+}
+
+export const recordPlay = async play => (await updateProgress(data => applyPlay(data, play, state.items))).result;
+
+// 受け取れなかった（受け取り済み・期間が変わった）ときは null
+export const claimMission = async (scope, id) => (await updateProgress(data => applyClaim(data, scope, id)))?.reward ?? null;
 
 /* ---------- 装備・ガチャ ---------- */
 

@@ -8,6 +8,9 @@ import authView, { takePendingNickname } from "./views/auth.js";
 import homeView from "./views/home.js";
 import gameView, { session, requestLeave, endSession } from "./views/game.js";
 import gachaView from "./views/gacha.js";
+import drawView, { drawSession, endDraw } from "./views/draw.js";
+import rewardView from "./views/reward.js";
+import { claimableCount } from "./rewards.js";
 import rankingView from "./views/ranking.js";
 import wordsView from "./views/words.js";
 import meView from "./views/me.js";
@@ -17,12 +20,14 @@ import trainingView from "./views/training.js";
 const ROUTES = {
   home: { view: homeView, label: "ホーム" },
   gacha: { view: gachaView, label: "ガチャ" },
+  reward: { view: rewardView, label: "報酬" },
   ranking: { view: rankingView, label: "ランキング" },
   words: { view: wordsView, label: "単語帳" },
   me: { view: meView, label: "マイページ" },
   admin: { view: adminView, label: "管理", adminOnly: true },
   training: { view: trainingView, label: "定期考査対策", hidden: true, tab: "home" },
-  play: { view: gameView, label: "プレイ中", hidden: true }
+  play: { view: gameView, label: "プレイ中", hidden: true },
+  draw: { view: drawView, label: "抽選", hidden: true }
 };
 
 const main = $("#main");
@@ -42,6 +47,7 @@ function routeName() {
   const route = ROUTES[name];
   if (!route || (route.adminOnly && !isAdmin())) return "home";
   if (name === "play" && !session()) return "home";
+  if (name === "draw" && !drawSession()) return "gacha";
   return name;
 }
 
@@ -63,7 +69,7 @@ function render() {
   $("#splash")?.remove();
   const signedIn = !!(state.user && state.profile);
   const name = signedIn ? routeName() : "auth";
-  const bare = !signedIn || name === "play";
+  const bare = !signedIn || name === "play" || name === "draw";
   nav.hidden = topbar.hidden = bare;
   document.body.classList.toggle("bare", bare);
   if (!signedIn) return show("auth", authView, "");
@@ -80,7 +86,8 @@ function refreshChrome() {
     a.setAttribute("aria-current", name === (ROUTES[current?.name]?.tab || current?.name) ? "page" : "false");
     if (ROUTES[name].adminOnly) a.hidden = !admin;
     const badge = $(".nav-badge", a);
-    const count = name === "admin" ? pending : name === "gacha" ? state.profile?.tickets ?? 0 : 0;
+    const count = name === "admin" ? pending : name === "gacha" ? state.profile?.tickets ?? 0
+      : name === "reward" ? claimableCount(state.profile) : 0;
     badge.hidden = !count;
     badge.textContent = count > 99 ? "99+" : count;
   });
@@ -117,6 +124,7 @@ window.addEventListener("hashchange", async () => {
     return;
   }
   if (current?.name === "play" && location.hash !== "#/play") endSession();
+  if (current?.name === "draw" && location.hash !== "#/draw") endDraw();
   render();
 });
 
@@ -130,6 +138,7 @@ onAuthStateChanged(auth, async user => {
   state.user = user;
   if (!user) {
     endSession();
+    endDraw();
     Object.assign(state, { profile: null, master: "loading", words: [], wordRequests: [], uiRequests: [], items: [], events: [], folders: [], systemWords: [] });
     resetTheme();
     gachaView.reset();

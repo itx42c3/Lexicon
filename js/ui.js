@@ -15,6 +15,7 @@ export const fmt = value => num(value).toLocaleString("ja-JP");
 const ICONS = {
   home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
   gacha: '<circle cx="12" cy="9" r="6"/><path d="M6 9h12M7 15l-2 6h14l-2-6"/>',
+  reward: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7C9 2 5 5 8 7M12 7c3-5 7-2 4 0"/>',
   ranking: '<path d="M4 20v-7h4v7M10 20V4h4v16M16 20v-10h4v10"/>',
   words: '<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="7" cy="10" r="1.2"/><path d="M11 11h6M7 15h10"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
