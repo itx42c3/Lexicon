@@ -1,0 +1,37 @@
+/* 報酬タブ：ミッションとマンスリーマップ */
+.view-reward [data-tab] > details ul { padding-left: 20px; margin: 6px 0; }
+.missions progress { display: block; margin: 4px 0 0; }
+.missions .btn { flex: none; min-width: 84px; }
+.map-progress { text-align: center; }
+.goal-card { border: 2px solid #d4a017; }
+
+.board {
+  position: relative; list-style: none; margin: 0; padding: 12px; height: min(60vh, 520px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.board li { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: none; }
+.board li.back { direction: rtl; }
+/* 段の端をつないで道に見せる */
+.board li:not(:last-child)::after { content: ""; position: absolute; top: 100%; right: 9%; width: 6px; height: 14px; background: var(--border); }
+.board li.back:not(:last-child)::after { right: auto; left: 9%; }
+.board li.done::after { background: var(--accent) !important; }
+.sq {
+  direction: ltr; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 52px; border-radius: 10px; border: 2px solid var(--border); background: var(--surface-alt); line-height: 1.2;
+}
+.sq i { font-style: normal; font-size: 10px; color: var(--muted); }
+.sq b { display: flex; align-items: center; gap: 2px; font-size: 12px; }
+.sq .icon { width: 14px; height: 14px; }
+.sq.gift { border-color: var(--accent); background: var(--surface); }
+.sq.gift-ticket { border-style: double; border-width: 4px; }
+.sq.passed { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.sq.passed i { color: var(--accent-text); }
+.sq.goal { border-color: #d4a017; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #451a03; }
+.sq.goal i { color: #451a03; }
+.sq.here { outline: 3px solid var(--text); outline-offset: 2px; animation: hop .8s ease-in-out infinite alternate; }
+.sq.here::before { content: "▼"; position: absolute; top: -15px; font-size: 13px; color: var(--text); z-index: 1; }
+@keyframes hop { to { transform: translateY(-3px); } }
+
+/* 下メニューが7項目（管理者）でも、狭い画面で文字がはみ出さないようにする */
+@media (max-width: 400px) { #nav a { font-size: 9px; letter-spacing: -.02em; } }
