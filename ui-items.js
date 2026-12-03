@@ -28,6 +28,8 @@ export const UI_ITEMS = [
   // 称号（レア度は5段階：N／R／SR／SSR／UR）
   { id: "title_default", type: "title", title: "見習い単語ハンター", name: "称号：見習い単語ハンター", rarity: "N" },
   { id: "title_master", type: "title", title: "単語の達人", name: "称号：単語の達人", rarity: "SSR" },
+  // 管理者専用称号（adminOnly: ガチャでは排出されず、管理者アカウントに自動付与される）
+  { id: "title_developer", type: "title", title: "開発者", name: "称号：開発者", rarity: "UR", adminOnly: true },
 
   // 行動報酬の称号（rewardOnly: ガチャでは排出されず、マイルストーン達成で自動付与）
   // reward: { kind: "clears" | "score" | "battles", threshold: 達成条件 }
