@@ -78,7 +78,10 @@
       <header class="profile">
         <div class="row">
           <h1 class="logo">Lexicon</h1>
-          <button class="small" onclick="logoutUser()">ログアウト</button>
+          <div class="row-actions">
+            <button class="small" onclick="openAccount()">アカウント設定</button>
+            <button class="small" onclick="logoutUser()">ログアウト</button>
+          </div>
         </div>
         <div class="who">
           <strong id="disp-name">ユーザー</strong>
@@ -119,6 +122,7 @@
         <button id="tab-gacha" role="tab" aria-selected="false" onclick="switchTab('gacha')">ガチャ</button>
         <button id="tab-ranking" role="tab" aria-selected="false" onclick="switchTab('ranking')">ランキング</button>
         <button id="tab-manage" role="tab" aria-selected="false" onclick="switchTab('manage')">追加</button>
+        <button id="tab-admin" role="tab" aria-selected="false" class="hidden" onclick="switchTab('admin')">管理</button>
       </nav>
 
       <!-- プレイ（モード選択） -->
@@ -139,17 +143,26 @@
         </div>
       </div>
 
-      <!-- UIガチャ -->
+      <!-- ガチャ -->
       <div id="panel-gacha" class="panel hidden" role="tabpanel">
-        <div class="gacha-head">
-          <div>
-            <h2>UI着せ替えガチャ</h2>
-            <div id="gacha-hint" class="muted"></div>
+        <h2>UI着せ替えガチャ</h2>
+        <div id="gacha-hint" class="muted"></div>
+        <div class="gacha-buttons">
+          <button class="primary big" id="btn-pull-gacha" onclick="pullGacha(1)">ガチャを引く（チケット1枚）</button>
+          <button class="big" id="btn-pull-gacha10" onclick="pullGacha(10)">10連ガチャ（チケット10枚）</button>
+        </div>
+        <div id="limited-gacha-box" class="limited-box hidden">
+          <h3 id="limited-gacha-name">期間限定ガチャ</h3>
+          <div id="limited-gacha-period" class="muted"></div>
+          <div id="limited-gacha-special" class="muted"></div>
+          <p class="muted">限定ガチャ限定：色以外も変わる特別なUIテーマが1%で排出されます。</p>
+          <div class="gacha-buttons">
+            <button class="primary big" id="btn-pull-limited" onclick="pullGacha(1, true)">限定ガチャを引く（チケット1枚）</button>
+            <button class="big" id="btn-pull-limited10" onclick="pullGacha(10, true)">限定10連（チケット10枚）</button>
           </div>
-          <button class="primary big" id="btn-pull-gacha" onclick="pullGacha()">ガチャを引く（チケット1枚）</button>
         </div>
         <div id="gacha-result" role="status" aria-live="polite"></div>
-        <p class="muted">手に入れたアイテムは、上の「着せ替え・称号を変更」からいつでも装備できます。</p>
+        <p class="muted">手に入れたアイテムは、メニューの「着せ替え・称号を変更」からいつでも装備できます。行動報酬の称号はガチャでは排出されません。</p>
       </div>
 
       <!-- ランキング -->
@@ -191,7 +204,7 @@
         </div>
       </div>
 
-      <!-- 単語・UIの申請と承認 -->
+      <!-- 単語・UIの申請（一般ユーザー向け） -->
       <div id="panel-manage" class="panel hidden" role="tabpanel">
         <section class="block">
           <h2>新しい英単語を追加（申請制）</h2>
@@ -228,12 +241,6 @@
         </section>
 
         <section class="block">
-          <h3>承認待ちの単語申請（<span id="pending-count">0</span>件）</h3>
-          <p class="muted">承認・却下は管理者のみが行えます。承認すると、その単語が出題されるようになります。</p>
-          <ul id="pending-list" class="item-list"></ul>
-        </section>
-
-        <section class="block">
           <h2>UIテーマ・称号を追加（申請制）</h2>
           <p class="muted">テーマは色を選んで申請できます。管理者の承認後、ガチャの景品に追加されます。</p>
           <div class="inline-form">
@@ -246,6 +253,8 @@
               <option value="N">N</option>
               <option value="R" selected>R</option>
               <option value="SR">SR</option>
+              <option value="SSR" disabled>SSR（称号のみ）</option>
+              <option value="UR" disabled>UR（称号のみ）</option>
             </select>
           </div>
           <div id="ui-req-title-row" class="hidden form-gap">
@@ -274,14 +283,97 @@
           <div id="ui-req-msg" class="muted" role="status"></div>
         </section>
 
+      </div>
+
+      <!-- 管理（管理者のみ表示されるタブの中身） -->
+      <div id="panel-admin" class="panel hidden" role="tabpanel">
+        <section class="block">
+          <h2>管理</h2>
+          <p class="muted">申請の承認・却下と、期間限定ガチャの設定はこのタブで行います。このタブは管理者アカウントでログインしたときだけ表示されます。</p>
+        </section>
+
+        <section class="block">
+          <h3>承認待ちの単語申請（<span id="pending-count">0</span>件）</h3>
+          <div id="word-bulk-actions" class="bulk-actions"></div>
+          <p class="muted">承認すると、その単語が出題されるようになります。</p>
+          <ul id="pending-list" class="item-list"></ul>
+        </section>
+
         <section class="block">
           <h3>承認待ちのUI申請（<span id="ui-pending-count">0</span>件）</h3>
+          <div id="ui-bulk-actions" class="bulk-actions"></div>
+          <p class="muted">承認すると、そのテーマ・称号がガチャの景品に追加されます。</p>
           <ul id="ui-pending-list" class="item-list"></ul>
+        </section>
+
+        <section class="block" id="gacha-event-admin">
+          <h3>期間限定ガチャの設定</h3>
+          <p class="muted">ガチャ名・実施期間・特別テーマ（1つだけ）を設定します。実施期間中だけガチャタブに限定ガチャが表示されます。設定済みの内容を変更したい場合は、削除してから作り直してください。</p>
+          <div class="inline-form">
+            <input type="text" id="event-name" placeholder="ガチャ名（例：夏祭りガチャ）" aria-label="ガチャ名" />
+          </div>
+          <div class="inline-form form-gap">
+            <label>開始 <input type="datetime-local" id="event-start" /></label>
+            <label>終了 <input type="datetime-local" id="event-end" /></label>
+          </div>
+          <div class="inline-form form-gap">
+            <label>特別テーマ <select id="event-special-theme" aria-label="特別テーマ"></select></label>
+          </div>
+          <div class="form-gap">
+            <button class="primary" onclick="saveGachaEvent()">限定ガチャを保存</button>
+          </div>
+          <div id="gacha-event-msg" class="muted" role="status"></div>
+          <h4 class="sub">設定済みの期間限定ガチャ</h4>
+          <ul id="gacha-event-list" class="item-list"></ul>
         </section>
       </div>
     </section>
 
-    <!-- ============ 4. ゲーム画面（独立） ============ -->
+    <!-- ============ 4. アカウント画面 ============ -->
+    <section id="screen-account" class="screen hidden">
+      <div class="game-top">
+        <button class="small" onclick="backFromAccount()">← メニューに戻る</button>
+        <span class="badge">アカウント</span>
+      </div>
+      <h2>アカウント設定</h2>
+      <div class="muted">現在のメールアドレス：<span id="acct-current-email"></span></div>
+      <div id="account-msg" role="status" aria-live="polite"></div>
+
+      <section class="block">
+        <h3>ニックネーム変更</h3>
+        <div class="inline-form">
+          <input type="text" id="acct-nickname" placeholder="新しいニックネーム" aria-label="新しいニックネーム" />
+          <button class="primary" onclick="changeNickname()">変更する</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>メールアドレス／パスワード変更</h3>
+        <p class="muted">変更には現在のパスワードによる再認証が必要です。</p>
+        <label class="field">
+          <span>現在のパスワード</span>
+          <input type="password" id="acct-current-password" autocomplete="current-password" />
+        </label>
+        <label class="field">
+          <span>新しいメールアドレス</span>
+          <input type="email" id="acct-new-email" autocomplete="email" autocapitalize="off" />
+        </label>
+        <button onclick="changeEmail()">メールアドレスを変更</button>
+        <label class="field" style="margin-top: 14px;">
+          <span>新しいパスワード（6文字以上）</span>
+          <input type="password" id="acct-new-password" autocomplete="new-password" />
+        </label>
+        <button onclick="changePassword()">パスワードを変更</button>
+      </section>
+
+      <section class="block danger-zone">
+        <h3>アカウント削除</h3>
+        <p class="muted">プロフィールとログイン情報が削除され、元に戻せません。再認証のため「現在のパスワード」も入力してください。</p>
+        <button id="btn-delete-account" onclick="deleteAccount()">アカウントを削除する</button>
+      </section>
+    </section>
+
+    <!-- ============ 5. ゲーム画面（独立） ============ -->
     <section id="screen-game" class="screen hidden">
       <div class="game-top">
         <button class="small" id="btn-quit" onclick="quitGame()">← やめる</button>
@@ -296,6 +388,8 @@
     </section>
 
   </div>
+
+  <div id="reward-toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="app.js"></script>
 </body>

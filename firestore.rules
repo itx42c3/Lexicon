@@ -9,7 +9,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == userId;
-      allow delete: if false;
+      // アカウント削除時のみ、本人のドキュメント削除を許可
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
     match /words/{docId} {
       allow read: if request.auth != null;
@@ -35,6 +36,11 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
+    }
+    match /gachaEvents/{docId} {
+      // 期間限定ガチャ設定。閲覧はログイン中ユーザー全員、作成・変更・削除は管理者のみ。
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
   }
 }

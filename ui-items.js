@@ -2,7 +2,8 @@
 // UIアイテム（テーマ／称号）の定義 — 追加・変更はこのファイルだけ
 // ============================================================
 // 形式（1アイテム = 1オブジェクト）:
-//   共通:  id（一意な文字列）, name（表示名）, rarity（"N" | "R" | "SR"）
+//   共通:  id（一意な文字列）, name（表示名）, rarity（テーマは "N" | "R" | "SR"、
+//           称号は "N" | "R" | "SR" | "SSR" | "UR" の5段階）
 //   テーマ: type: "theme", theme: テーマ名
 //           → style.css に body[data-theme="テーマ名"] の色定義が必要
 //   称号:  type: "title", title: 称号の文字列
@@ -24,9 +25,27 @@ export const UI_ITEMS = [
   { id: "chalkboard", type: "theme", theme: "chalkboard", name: "教室の黒板テーマ", rarity: "R" },
   { id: "cyber", type: "theme", theme: "cyber", name: "サイバーネオンテーマ", rarity: "SR" },
 
-  // 称号
+  // 称号（レア度は5段階：N／R／SR／SSR／UR）
   { id: "title_default", type: "title", title: "見習い単語ハンター", name: "称号：見習い単語ハンター", rarity: "N" },
-  { id: "title_master", type: "title", title: "単語の達人", name: "称号：単語の達人", rarity: "SR" }
+  { id: "title_master", type: "title", title: "単語の達人", name: "称号：単語の達人", rarity: "SSR" },
+
+  // 行動報酬の称号（rewardOnly: ガチャでは排出されず、マイルストーン達成で自動付与）
+  // reward: { kind: "clears" | "score" | "battles", threshold: 達成条件 }
+  // レア度は達成難易度に応じて配分（難しいものほど上位）
+  { id: "reward_clears10", type: "title", title: "駆け出しハンター", name: "称号：駆け出しハンター（クリア10回報酬）", rarity: "N", rewardOnly: true, reward: { kind: "clears", threshold: 10 } },
+  { id: "reward_clears30", type: "title", title: "熟練ハンター", name: "称号：熟練ハンター（クリア30回報酬）", rarity: "SR", rewardOnly: true, reward: { kind: "clears", threshold: 30 } },
+  { id: "reward_clears50", type: "title", title: "レジェンドハンター", name: "称号：レジェンドハンター（クリア50回報酬）", rarity: "SSR", rewardOnly: true, reward: { kind: "clears", threshold: 50 } },
+  { id: "reward_clears100", type: "title", title: "不滅のレジェンド", name: "称号：不滅のレジェンド（クリア100回報酬）", rarity: "UR", rewardOnly: true, reward: { kind: "clears", threshold: 100 } },
+  { id: "reward_score5000", type: "title", title: "スコア職人", name: "称号：スコア職人（累計5000pt報酬）", rarity: "R", rewardOnly: true, reward: { kind: "score", threshold: 5000 } },
+  { id: "reward_score20000", type: "title", title: "スコア王", name: "称号：スコア王（累計20000pt報酬）", rarity: "SR", rewardOnly: true, reward: { kind: "score", threshold: 20000 } },
+  { id: "reward_battles10", type: "title", title: "対戦ファイター", name: "称号：対戦ファイター（対戦10回報酬）", rarity: "R", rewardOnly: true, reward: { kind: "battles", threshold: 10 } },
+  { id: "reward_battles30", type: "title", title: "対戦マスター", name: "称号：対戦マスター（対戦30回報酬）", rarity: "SSR", rewardOnly: true, reward: { kind: "battles", threshold: 30 } },
+
+  // 期間限定ガチャ専用の特別テーマ（limitedOnly: 通常ガチャでは排出されない。
+  // 色だけでなくフォント・背景・角丸も変わる。CSSは style.css の body[data-theme="..."] で定義）
+  { id: "theme_aurora", type: "theme", theme: "aurora", name: "オーロラテーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
+  { id: "theme_galaxy", type: "theme", theme: "galaxy", name: "銀河テーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
+  { id: "theme_royale_gold", type: "theme", theme: "royale-gold", name: "黄金テーマ（限定）", rarity: "SR", limitedOnly: true, special: true }
 ];
 
 // 全員が最初から所持しているアイテムの id

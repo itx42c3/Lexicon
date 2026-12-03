@@ -178,6 +178,12 @@ input[type="color"] { padding: 2px; min-height: 40px; cursor: pointer; }
 }
 .badge.rarity-R { border-color: var(--accent); color: var(--accent); }
 .badge.rarity-SR { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.badge.rarity-SSR { background: linear-gradient(90deg, #8b5cf6, #6366f1); border-color: transparent; color: #ffffff; }
+.badge.rarity-UR {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4);
+  border-color: transparent;
+  color: #ffffff;
+}
 
 .msg-ok { color: var(--success); font-weight: 700; }
 .msg-err { color: var(--danger); font-weight: 700; }
@@ -479,4 +485,185 @@ button.wrong .key { border-color: var(--danger); color: var(--danger); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- 特別テーマ（期間限定ガチャ排出：色以外も変わる） ---------- */
+body[data-theme="aurora"] {
+  --bg: linear-gradient(160deg, #0b1026 0%, #123524 55%, #3b0764 100%);
+  --surface: #16213b;
+  --surface-alt: #1e2c4d;
+  --text: #f0fdf4;
+  --muted: #a7c4bc;
+  --accent: #34d399;
+  --accent-text: #052e1b;
+  --border: #2f4f4a;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --radius: 18px;
+  --font: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+}
+body[data-theme="galaxy"] {
+  --bg: radial-gradient(ellipse at 20% 10%, #312e81 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #4c0519 0%, transparent 50%), #05070f;
+  --surface: #12122b;
+  --surface-alt: #1e1b4b;
+  --text: #ede9fe;
+  --muted: #a5b4fc;
+  --accent: #a78bfa;
+  --accent-text: #1e1b4b;
+  --border: #3730a3;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --radius: 4px;
+  --font: "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+body[data-theme="royale-gold"] {
+  --bg: linear-gradient(160deg, #fff7d6 0%, #fde68a 100%);
+  --surface: #fffbeb;
+  --surface-alt: #fef3c7;
+  --text: #451a03;
+  --muted: #92400e;
+  --accent: #b45309;
+  --accent-text: #fffbeb;
+  --border: #d97706;
+  --radius: 20px;
+  --font: "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+
+/* ---------- 名前の背景帯／称号の背景帯 ---------- */
+.name-band {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.title-band.rarity-N { background: var(--surface-alt); border-color: var(--border); color: var(--text); }
+.title-band.rarity-R { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent); }
+.title-band.rarity-SR {
+  background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a, #f59e0b);
+  border-color: #b45309;
+  color: #451a03;
+}
+.title-band.rarity-SSR {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6);
+  border-color: transparent;
+  color: #ffffff;
+}
+.title-band.rarity-UR {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4, #f59e0b);
+  background-size: 200% 100%;
+  border-color: transparent;
+  color: #ffffff;
+  animation: ur-band-flow 3s linear infinite, ur-glow 1.2s ease-in-out infinite alternate;
+}
+@keyframes ur-band-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@keyframes ur-glow {
+  from { box-shadow: 0 0 4px rgba(244, 63, 94, 0.4); }
+  to { box-shadow: 0 0 16px rgba(139, 92, 246, 0.9); }
+}
+
+/* ---------- スペル問題の1文字目ヒント ---------- */
+.spell-hint { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.spell-first {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 800;
+  font-size: 18px;
+  vertical-align: middle;
+}
+#screen-game .inline-form .spell-first { height: 52px; min-width: 44px; font-size: 22px; }
+
+/* ---------- ガチャ・演出 ---------- */
+.row-actions { display: flex; gap: 8px; }
+.gacha-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.gacha-buttons button { flex: 1 1 220px; }
+.limited-box {
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin: 14px 0;
+  background: var(--surface-alt);
+}
+.limited-box h3 { margin-top: 0; }
+.gacha-results { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
+.gacha-results.multi { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.gacha-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--surface);
+  animation: gacha-pop 0.45s ease both;
+}
+.gacha-card h3 { margin: 6px 0; font-size: 19px; }
+.gacha-card.rarity-R { border-left-color: #3b82f6; }
+.gacha-card.rarity-SR {
+  border-left-color: #f59e0b;
+  animation: gacha-pop 0.45s ease both, sr-glow 1.1s ease-in-out infinite alternate;
+}
+.gacha-card.rarity-SSR {
+  border-left-color: #8b5cf6;
+  animation: gacha-pop 0.45s ease both, ssr-glow 1.1s ease-in-out infinite alternate;
+}
+.gacha-card.rarity-UR {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4) border-box;
+  animation: gacha-pop 0.6s ease both, ur-glow 0.9s ease-in-out infinite alternate;
+}
+.gacha-card.special-hit {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4) border-box;
+  animation: gacha-pop 0.6s ease both, sr-glow 0.9s ease-in-out infinite alternate;
+}
+.special-label { font-weight: 800; color: #f43f5e; margin-top: 6px; }
+@keyframes gacha-pop {
+  from { opacity: 0; transform: scale(0.82) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes sr-glow {
+  from { box-shadow: 0 0 4px rgba(245, 158, 11, 0.35); }
+  to { box-shadow: 0 0 18px rgba(245, 158, 11, 0.85); }
+}
+@keyframes ssr-glow {
+  from { box-shadow: 0 0 4px rgba(139, 92, 246, 0.35); }
+  to { box-shadow: 0 0 18px rgba(139, 92, 246, 0.85); }
+}
+
+/* ---------- 全承認／全却下 ---------- */
+.bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.bulk-actions:empty { margin: 0; }
+
+/* ---------- アカウント画面 ---------- */
+.danger-zone h3 { color: var(--danger); }
+#btn-delete-account { border-color: var(--danger); color: var(--danger); }
+
+/* ---------- 報酬トースト ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 24px;
+  z-index: 60;
+  max-width: 92vw;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  animation: pop 0.35s ease;
 }
