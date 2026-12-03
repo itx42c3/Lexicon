@@ -5,11 +5,11 @@
 //   共通:  id（一意な文字列）, name（表示名）, rarity（テーマは "N" | "R" | "SR"、
 //           称号は "N" | "R" | "SR" | "SSR" | "UR" の5段階）
 //   テーマ: type: "theme", theme: テーマ名
-//           → style.css に body[data-theme="テーマ名"] の色定義が必要
+//           → css/themes.css に body[data-theme="テーマ名"] の色定義が必要
 //   称号:  type: "title", title: 称号の文字列
 //
 // テーマの増やし方:
-//   1. style.css に body[data-theme="新しいテーマ名"] { --bg: ...; } を追加
+//   1. css/themes.css に body[data-theme="新しいテーマ名"] { --bg: ...; } を追加
 //   2. ここに { id, type: "theme", theme: "新しいテーマ名", name, rarity } を1行追加
 // 称号の増やし方:
 //   1. ここに { id, type: "title", title: "新しい称号", name, rarity } を1行追加するだけ
@@ -42,7 +42,7 @@ export const UI_ITEMS = [
   { id: "reward_battles30", type: "title", title: "対戦マスター", name: "称号：対戦マスター（対戦30回報酬）", rarity: "SSR", rewardOnly: true, reward: { kind: "battles", threshold: 30 } },
 
   // 期間限定ガチャ専用の特別テーマ（limitedOnly: 通常ガチャでは排出されない。
-  // 色だけでなくフォント・背景・角丸も変わる。CSSは style.css の body[data-theme="..."] で定義）
+  // 色だけでなくフォント・背景・角丸も変わる。CSSは css/themes.css の body[data-theme="..."] で定義）
   { id: "theme_aurora", type: "theme", theme: "aurora", name: "オーロラテーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
   { id: "theme_galaxy", type: "theme", theme: "galaxy", name: "銀河テーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
   { id: "theme_royale_gold", type: "theme", theme: "royale-gold", name: "黄金テーマ（限定）", rarity: "SR", limitedOnly: true, special: true }

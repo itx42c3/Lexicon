@@ -1,0 +1,100 @@
+/* 着せ替えテーマ。追加するときは body[data-theme="名前"] を足して ui-items.js に1行書く */
+:root {
+  --bg: #edf0f6;
+  --surface: #ffffff;
+  --surface-alt: #e6ebf8;
+  --text: #17213a;
+  --muted: #55627f;
+  --accent: #2b50d8;
+  --accent-text: #ffffff;
+  --border: #cdd5e6;
+  --success: #12803c;
+  --danger: #cc2431;
+  --radius: 12px;
+  --font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+
+body[data-theme="chalkboard"] {
+  color-scheme: dark;
+  --bg: #182c20;
+  --surface: #1f3a2a;
+  --surface-alt: #284936;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --accent: #facc15;
+  --accent-text: #14261b;
+  --border: #3f6b53;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --font: "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", sans-serif;
+}
+
+body[data-theme="cyber"] {
+  color-scheme: dark;
+  --bg: #090d16;
+  --surface: #111827;
+  --surface-alt: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #06b6d4;
+  --accent-text: #041318;
+  --border: #1f3a4d;
+  --success: #4ade80;
+  --danger: #f87171;
+}
+
+body[data-theme="washi"] {
+  --bg: #f6f1e7;
+  --surface: #fffdf8;
+  --surface-alt: #efe7d6;
+  --text: #2c241b;
+  --muted: #6e5f4f;
+  --accent: #b45309;
+  --accent-text: #fffbeb;
+  --border: #ddd0b8;
+}
+
+/* ---------- 特別テーマ（期間限定ガチャ排出：色以外も変わる） ---------- */
+body[data-theme="aurora"] {
+  color-scheme: dark;
+  --bg: linear-gradient(160deg, #0b1026 0%, #123524 55%, #3b0764 100%);
+  --surface: #16213b;
+  --surface-alt: #1e2c4d;
+  --text: #f0fdf4;
+  --muted: #a7c4bc;
+  --accent: #34d399;
+  --accent-text: #052e1b;
+  --border: #2f4f4a;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --radius: 18px;
+  --font: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+}
+body[data-theme="galaxy"] {
+  color-scheme: dark;
+  --bg: radial-gradient(ellipse at 20% 10%, #312e81 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #4c0519 0%, transparent 50%), #05070f;
+  --surface: #12122b;
+  --surface-alt: #1e1b4b;
+  --text: #ede9fe;
+  --muted: #a5b4fc;
+  --accent: #a78bfa;
+  --accent-text: #1e1b4b;
+  --border: #3730a3;
+  --success: #4ade80;
+  --danger: #fca5a5;
+  --radius: 4px;
+  --font: "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+body[data-theme="royale-gold"] {
+  --bg: linear-gradient(160deg, #fff7d6 0%, #fde68a 100%);
+  --surface: #fffbeb;
+  --surface-alt: #fef3c7;
+  --text: #451a03;
+  --muted: #92400e;
+  --accent: #b45309;
+  --accent-text: #fffbeb;
+  --border: #d97706;
+  --radius: 20px;
+  --font: "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+

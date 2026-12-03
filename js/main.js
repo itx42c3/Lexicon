@@ -1,0 +1,137 @@
+// 起動、画面の切り替え（#/home などのURL）、ログイン状態の監視
+import { auth, onAuthStateChanged } from "./firebase.js";
+import { state, subscribe, emit, isAdmin } from "./state.js";
+import { ensureProfile, loadMaster, grantMilestones } from "./data.js";
+import { applyTheme, resetTheme } from "./theme.js";
+import { $, $$, icon, fmt, toast } from "./ui.js";
+import authView, { takePendingNickname } from "./views/auth.js";
+import homeView from "./views/home.js";
+import gameView, { session, requestLeave, endSession } from "./views/game.js";
+import gachaView from "./views/gacha.js";
+import rankingView from "./views/ranking.js";
+import wordsView from "./views/words.js";
+import meView from "./views/me.js";
+import adminView from "./views/admin.js";
+
+const ROUTES = {
+  home: { view: homeView, label: "ホーム" },
+  gacha: { view: gachaView, label: "ガチャ" },
+  ranking: { view: rankingView, label: "ランキング" },
+  words: { view: wordsView, label: "単語帳" },
+  me: { view: meView, label: "マイページ" },
+  admin: { view: adminView, label: "管理", adminOnly: true },
+  play: { view: gameView, label: "プレイ中", hidden: true }
+};
+
+const main = $("#main");
+const nav = $("#nav");
+const topbar = $("#topbar");
+let current = null; // { name, view, el }
+
+nav.innerHTML = `<div class="brand">Lexicon</div>` + Object.entries(ROUTES)
+  .filter(([, r]) => !r.hidden)
+  .map(([name, r]) => `<a href="#/${name}" data-route="${name}">${icon(name)}<span>${r.label}</span><b class="nav-badge" hidden></b></a>`)
+  .join("");
+
+function routeName() {
+  const name = location.hash.replace(/^#\//, "");
+  const route = ROUTES[name];
+  if (!route || (route.adminOnly && !isAdmin())) return "home";
+  if (name === "play" && !session()) return "home";
+  return name;
+}
+
+function show(name, view, label) {
+  if (current?.name === name) return;
+  current?.view.unmount?.();
+  const el = document.createElement("div");
+  el.className = `view view-${name}`;
+  main.replaceChildren(el);
+  current = { name, view, el };
+  view.mount(el);
+  view.update?.(el);
+  $("#page-title").textContent = label;
+  document.title = label ? `${label} | Lexicon` : "Lexicon";
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  $("#splash")?.remove();
+  const signedIn = !!(state.user && state.profile);
+  const name = signedIn ? routeName() : "auth";
+  const bare = !signedIn || name === "play";
+  nav.hidden = topbar.hidden = bare;
+  document.body.classList.toggle("bare", bare);
+  if (!signedIn) return show("auth", authView, "");
+  if (location.hash !== `#/${name}`) history.replaceState(null, "", `#/${name}`);
+  show(name, ROUTES[name].view, ROUTES[name].label);
+  refreshChrome();
+}
+
+function refreshChrome() {
+  const admin = isAdmin();
+  const pending = state.wordRequests.length + state.uiRequests.length;
+  $$("a[data-route]", nav).forEach(a => {
+    const name = a.dataset.route;
+    a.setAttribute("aria-current", name === current?.name ? "page" : "false");
+    if (ROUTES[name].adminOnly) a.hidden = !admin;
+    const badge = $(".nav-badge", a);
+    const count = name === "admin" ? pending : name === "gacha" ? state.profile?.tickets ?? 0 : 0;
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? "99+" : count;
+  });
+  $("#top-ticket-link").hidden = current?.name === "gacha"; // ガチャ画面は本文に枚数がある
+  $("#top-tickets").textContent = fmt(state.profile?.tickets);
+}
+
+subscribe(() => {
+  if (!state.profile) return;
+  applyTheme();
+  render();
+  current.view.update?.(current.el);
+});
+
+window.addEventListener("hashchange", async () => {
+  // プレイ中に「戻る」を押したときは、確認してから離れる
+  if (current?.name === "play" && session() && !session().finished && location.hash !== "#/play") {
+    const target = location.hash;
+    history.replaceState(null, "", "#/play");
+    if (await requestLeave()) location.hash = target;
+    return;
+  }
+  if (current?.name === "play" && location.hash !== "#/play") endSession();
+  render();
+});
+
+window.addEventListener("beforeunload", e => {
+  if (session() && !session().finished) e.preventDefault();
+});
+
+$("#top-ticket-link").insertAdjacentHTML("afterbegin", icon("ticket"));
+
+onAuthStateChanged(auth, async user => {
+  state.user = user;
+  if (!user) {
+    endSession();
+    Object.assign(state, { profile: null, master: "loading", words: [], wordRequests: [], uiRequests: [], items: [], events: [], folders: [], systemWords: [] });
+    resetTheme();
+    gachaView.reset();
+    adminView.reset();
+    history.replaceState(null, "", location.pathname + location.search);
+    current?.view.unmount?.();
+    current = null;
+    render();
+    return;
+  }
+  try {
+    await ensureProfile(user, takePendingNickname());
+    await loadMaster();
+    const granted = await grantMilestones();
+    if (granted.length) toast(`称号を獲得しました：${granted.map(i => i.title).join("、")}`);
+  } catch (err) {
+    state.master = "error";
+    toast(`データの読み込みに失敗しました。再読み込みしてください（${err.message}）`, "error");
+    if (state.profile) emit();
+    else render();
+  }
+});
