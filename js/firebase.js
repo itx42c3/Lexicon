@@ -28,4 +28,4 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 
 // 管理者（Firebase Auth のメールアドレスで判定。firestore.rules と揃える）
-export const ADMIN_EMAIL = "mei.kome.yh.1230@gmail.com";
+export const ADMIN_EMAILS = ["mei.kome.yh.1230@gmail.com", "itx42c3@gmail.com"];
