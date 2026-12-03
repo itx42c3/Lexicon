@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   // 単語申請の承認・却下と、words への直接登録は管理者のみ
   function isAdmin() {
-    return request.auth != null && request.auth.token.email == "mei.kome.yh.1230@gmail.com";
+    return request.auth != null && request.auth.token.email in ["mei.kome.yh.1230@gmail.com", "itx42c3@gmail.com"];
   }
   match /databases/{database}/documents {
     match /users/{userId} {
