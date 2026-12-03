@@ -18,6 +18,7 @@
 
 /* 着せ替えUIテーマ */
 body[data-theme="chalkboard"] {
+  color-scheme: dark;
   --bg: #182c20;
   --surface: #1f3a2a;
   --surface-alt: #284936;
@@ -32,6 +33,7 @@ body[data-theme="chalkboard"] {
 }
 
 body[data-theme="cyber"] {
+  color-scheme: dark;
   --bg: #090d16;
   --surface: #111827;
   --surface-alt: #1e293b;
@@ -67,6 +69,7 @@ body {
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.6;
+  min-height: 100vh;
   transition: background 0.25s ease, color 0.25s ease;
 }
 
@@ -339,22 +342,11 @@ details.dress[open] { padding-bottom: 12px; }
 .mode button { flex: 0 0 auto; }
 
 /* ---------- ガチャ ---------- */
-.gacha-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 0 8px;
-}
-.gacha-head h2 { margin: 0 0 2px; }
+#screen-gacha { max-width: 640px; margin: 0 auto; }
+.ticket-count { font-size: 14px; }
+.ticket-count strong { font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
+#btn-earn-ticket { width: 100%; }
 #gacha-result:not(:empty) { margin: 12px 0; }
-.gacha-got {
-  padding: 4px 0 4px 16px;
-  border-left: 4px solid var(--accent);
-  animation: pop 0.35s ease;
-}
-.gacha-got h3 { margin: 6px 0; font-size: 22px; }
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- 表 ---------- */
@@ -455,7 +447,6 @@ button.wrong .key { border-color: var(--danger); color: var(--danger); }
 @media (max-width: 600px) {
   :root { --pad: 12px; }
   .mode { flex-direction: column; align-items: stretch; gap: 12px; }
-  .gacha-head button { width: 100%; }
   .stat-num { font-size: 20px; }
   th, td { padding: 10px 6px; }
   /* 進行度ランキングは、スマホでは称号の列を省いて全体が1画面に収まるようにする */
@@ -489,6 +480,7 @@ button.wrong .key { border-color: var(--danger); color: var(--danger); }
 
 /* ---------- 特別テーマ（期間限定ガチャ排出：色以外も変わる） ---------- */
 body[data-theme="aurora"] {
+  color-scheme: dark;
   --bg: linear-gradient(160deg, #0b1026 0%, #123524 55%, #3b0764 100%);
   --surface: #16213b;
   --surface-alt: #1e2c4d;
@@ -503,6 +495,7 @@ body[data-theme="aurora"] {
   --font: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
 }
 body[data-theme="galaxy"] {
+  color-scheme: dark;
   --bg: radial-gradient(ellipse at 20% 10%, #312e81 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #4c0519 0%, transparent 50%), #05070f;
   --surface: #12122b;
   --surface-alt: #1e1b4b;
@@ -628,6 +621,8 @@ body[data-theme="royale-gold"] {
     linear-gradient(90deg, #f59e0b, #f43f5e, #8b5cf6, #06b6d4) border-box;
   animation: gacha-pop 0.6s ease both, sr-glow 0.9s ease-in-out infinite alternate;
 }
+/* 装備後の描き直しでは登場演出を飛ばす（光り続ける演出はそのまま） */
+.gacha-results.settled .gacha-card { animation-delay: -1s, 0s; }
 .special-label { font-weight: 800; color: #f43f5e; margin-top: 6px; }
 @keyframes gacha-pop {
   from { opacity: 0; transform: scale(0.82) translateY(10px); }
@@ -665,5 +660,11 @@ body[data-theme="royale-gold"] {
   font-weight: 700;
   text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-  animation: pop 0.35s ease;
+  width: max-content;
+  animation: toast-in 0.35s ease;
+}
+/* 中央寄せの translateX を保ったまま出現させる */
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-width: 600px) {
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
