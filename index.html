@@ -2,22 +2,35 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Lexicon - 英単語＆UI着せ替えバトル</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-theme="default">
+  <script>
+    // 前回装備したテーマを先に反映して、読み込み時のちらつきを防ぐ
+    try {
+      var c = JSON.parse(localStorage.getItem("lexicon-theme-cache") || "null");
+      if (c) {
+        document.body.setAttribute("data-theme", c.theme || "default");
+        if (c.colors) {
+          var m = { bg: "--bg", surface: "--surface", surfaceAlt: "--surface-alt", text: "--text", muted: "--muted", accent: "--accent", accentText: "--accent-text", border: "--border" };
+          for (var k in m) { if (c.colors[k]) document.body.style.setProperty(m[k], c.colors[k]); }
+        }
+      }
+    } catch (e) {}
+  </script>
   <div class="container">
 
     <!-- ============ 1. タイトル画面 ============ -->
     <section id="screen-title" class="screen">
       <h1 class="title-logo">Lexicon</h1>
       <p class="title-sub">英単語学習 × UI着せ替えガチャ × スコア対戦</p>
-      <div class="title-features">
-        <span class="badge">5問クリアでチケット獲得</span>
-        <span class="badge">ガチャで画面テーマを集める</span>
-        <span class="badge">ランキングで競う</span>
-      </div>
+      <ul class="title-features">
+        <li>5問クリアでチケット獲得</li>
+        <li>ガチャで画面テーマを集める</li>
+        <li>ランキングで競う</li>
+      </ul>
       <div class="title-actions">
         <button class="primary big" id="btn-start" onclick="onTitleStart()">ゲームスタート</button>
       </div>
@@ -25,8 +38,8 @@
 
     <!-- ============ 2. ログイン画面 ============ -->
     <section id="screen-login" class="screen hidden">
-      <form class="card" onsubmit="event.preventDefault(); loginUser();">
-        <h2 style="margin-top: 0;">ログイン / アカウント作成</h2>
+      <form class="auth-form" onsubmit="event.preventDefault(); loginUser();">
+        <h2>ログイン / アカウント作成</h2>
 
         <label class="field">
           <span>メールアドレス</span>
@@ -35,6 +48,10 @@
         <label class="field">
           <span>パスワード</span>
           <input type="password" id="auth-password" autocomplete="current-password" placeholder="6文字以上" />
+          <label class="check">
+            <input type="checkbox" id="auth-show-password" onchange="togglePasswordVisibility(this.checked)" />
+            パスワードを表示する
+          </label>
         </label>
         <label class="field">
           <span>表示名</span>
@@ -43,111 +60,108 @@
         </label>
 
         <div class="auth-actions">
-          <button type="submit" class="primary" id="btn-login">ログイン</button>
-          <div class="row start">
-            <button type="button" id="btn-register" onclick="registerUser()">新規アカウント作成</button>
-            <button type="button" class="link-btn" onclick="resetPassword()">パスワードを忘れた</button>
-          </div>
+          <button type="submit" class="primary big" id="btn-login">ログイン</button>
+          <button type="button" id="btn-register" onclick="registerUser()">新規アカウント作成</button>
+          <button type="button" class="link-btn" onclick="resetPassword()">パスワードを忘れた</button>
         </div>
-        <div id="auth-message" role="status" aria-live="polite" style="margin-top: 10px;"></div>
+        <div id="auth-message" role="status" aria-live="polite"></div>
       </form>
-      <div style="text-align: center;">
+      <div class="center">
         <button class="link-btn" onclick="showScreen('title')">← タイトルに戻る</button>
       </div>
     </section>
 
-    <!-- ============ 3. メニュー（コントロールパネル） ============ -->
+    <!-- ============ 3. メニュー ============ -->
     <section id="screen-menu" class="screen hidden">
-      <div class="card">
+
+      <!-- プロフィール -->
+      <header class="profile">
         <div class="row">
-          <div>
-            <h1 style="margin: 0; font-size: 24px;">Lexicon</h1>
-            <div class="muted">メニュー</div>
+          <h1 class="logo">Lexicon</h1>
+          <button class="small" onclick="logoutUser()">ログアウト</button>
+        </div>
+        <div class="who">
+          <strong id="disp-name">ユーザー</strong>
+          <span id="badge-title" class="badge">見習い単語ハンター</span>
+        </div>
+        <div class="muted" id="disp-email"></div>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-num" id="stat-tickets">0</span>
+            <span class="stat-label">チケット</span>
           </div>
-          <div style="text-align: right;">
-            <div>
-              <span id="badge-title" class="badge">見習い単語ハンター</span>
-              <strong id="disp-name">ユーザー</strong>
-            </div>
-            <div class="muted" id="disp-email"></div>
-            <button class="small" onclick="logoutUser()" style="margin-top: 6px;">ログアウト</button>
+          <div class="stat">
+            <span class="stat-num" id="stat-score">0</span>
+            <span class="stat-label">スコア</span>
+          </div>
+          <div class="stat">
+            <span class="stat-num" id="stat-clears">0</span>
+            <span class="stat-label">クリア</span>
+          </div>
+          <div class="stat">
+            <span class="stat-num" id="stat-items">1</span>
+            <span class="stat-label">アイテム</span>
           </div>
         </div>
 
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="muted">ガチャチケット</div>
-            <div class="stat-num" id="stat-tickets">0</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted">累計スコア</div>
-            <div class="stat-num" id="stat-score">0</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted">学習クリア数</div>
-            <div class="stat-num" id="stat-clears">0</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted">所持UIアイテム</div>
-            <div class="stat-num" id="stat-items">1</div>
-          </div>
-        </div>
-      </div>
+        <details class="dress">
+          <summary>着せ替え・称号を変更</summary>
+          <h3 class="sub">UIテーマ</h3>
+          <ul id="custom-themes" class="item-list"></ul>
+          <h3 class="sub">称号</h3>
+          <ul id="custom-titles" class="item-list"></ul>
+        </details>
+      </header>
 
-      <div class="card">
-        <h2 style="margin-top: 0;">カスタマイズ</h2>
-        <h3>UIテーマ</h3>
-        <div id="custom-themes" class="choices"></div>
-        <h3 style="margin-top: 18px;">称号</h3>
-        <div id="custom-titles" class="choices"></div>
-      </div>
-
-      <div class="tabs" role="tablist">
-        <button id="tab-play" class="active-tab" onclick="switchTab('play')">プレイ</button>
-        <button id="tab-gacha" onclick="switchTab('gacha')">ガチャ</button>
-        <button id="tab-ranking" onclick="switchTab('ranking')">ランキング</button>
-        <button id="tab-manage" onclick="switchTab('manage')">追加</button>
-      </div>
+      <nav class="tabs" role="tablist" aria-label="メニュー">
+        <button id="tab-play" role="tab" aria-selected="true" class="active-tab" onclick="switchTab('play')">プレイ</button>
+        <button id="tab-gacha" role="tab" aria-selected="false" onclick="switchTab('gacha')">ガチャ</button>
+        <button id="tab-ranking" role="tab" aria-selected="false" onclick="switchTab('ranking')">ランキング</button>
+        <button id="tab-manage" role="tab" aria-selected="false" onclick="switchTab('manage')">追加</button>
+      </nav>
 
       <!-- プレイ（モード選択） -->
-      <div id="panel-play" class="card">
-        <h2 style="margin-top: 0;">あそぶ</h2>
-        <div class="mode-grid">
-          <div class="mode-card">
+      <div id="panel-play" class="panel" role="tabpanel">
+        <div class="mode">
+          <div class="mode-text">
             <h3>単語学習（5問）</h3>
             <p class="muted">選択問題とスペル入力の5問セット。3問以上正解で<strong>ガチャチケット +1</strong>。間違えても正解を確認しながら進められます。</p>
-            <button class="primary big" onclick="startGame('study')">学習スタート</button>
           </div>
-          <div class="mode-card">
+          <button class="primary big" onclick="startGame('study')">学習スタート</button>
+        </div>
+        <div class="mode">
+          <div class="mode-text">
             <h3>スコア対戦（5問）</h3>
             <p class="muted">正答率 × 解答スピードでスコアを競います。結果はランキングに保存されます。タイマー付きの一発勝負。</p>
-            <button class="primary big" onclick="startGame('battle')">対戦スタート</button>
           </div>
+          <button class="primary big" onclick="startGame('battle')">対戦スタート</button>
         </div>
       </div>
 
-      <!-- UIガチャ・着せ替え -->
-      <div id="panel-gacha" class="card hidden">
-        <div class="row">
-          <h2 style="margin: 0;">UI着せ替えガチャ</h2>
-          <button class="primary" id="btn-pull-gacha" onclick="pullGacha()">チケット1枚でガチャを引く</button>
+      <!-- UIガチャ -->
+      <div id="panel-gacha" class="panel hidden" role="tabpanel">
+        <div class="gacha-head">
+          <div>
+            <h2>UI着せ替えガチャ</h2>
+            <div id="gacha-hint" class="muted"></div>
+          </div>
+          <button class="primary big" id="btn-pull-gacha" onclick="pullGacha()">ガチャを引く（チケット1枚）</button>
         </div>
-        <div id="gacha-hint" class="muted" style="margin-top: 6px;"></div>
-        <div id="gacha-result" role="status" aria-live="polite" style="margin-top: 14px;"></div>
-
-        <div class="muted">「装備する」を押すと画面の見た目がすぐ変わります。</div>
+        <div id="gacha-result" role="status" aria-live="polite"></div>
+        <p class="muted">手に入れたアイテムは、上の「着せ替え・称号を変更」からいつでも装備できます。</p>
       </div>
 
       <!-- ランキング -->
-      <div id="panel-ranking" class="card hidden">
+      <div id="panel-ranking" class="panel hidden" role="tabpanel">
         <div class="row">
-          <h2 style="margin: 0;">ランキング</h2>
-          <button onclick="loadRankingAndBattle()">最新情報に更新</button>
+          <h2>ランキング</h2>
+          <button class="small" id="btn-refresh-ranking" onclick="loadRankingAndBattle()">更新</button>
         </div>
 
-        <h3 style="margin-top: 18px;">進行度ランキング</h3>
+        <h3 class="sub">進行度ランキング</h3>
         <div class="table-wrap">
-          <table>
+          <table class="rank-table">
             <thead>
               <tr>
                 <th>順位</th>
@@ -161,7 +175,7 @@
           </table>
         </div>
 
-        <h3 style="margin-top: 24px;">対戦スコア TOP15</h3>
+        <h3 class="sub">対戦スコア TOP15</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -177,81 +191,93 @@
         </div>
       </div>
 
-      <!-- 単語の申請・承認 -->
-      <div id="panel-manage" class="card hidden">
-        <h2 style="margin-top: 0;">新しい英単語を追加（申請制）</h2>
-        <div class="inline-form">
-          <input type="text" id="new-word-en" autocapitalize="off" spellcheck="false" placeholder="英単語（例: resilient）" aria-label="英単語" />
-          <input type="text" id="new-word-ja" placeholder="日本語訳（例: 回復力のある）" aria-label="日本語訳" onkeydown="if(event.key==='Enter') addNewWord()" />
-          <select id="new-word-mode" aria-label="出題形式">
-            <option value="choice">選択式向け</option>
-            <option value="spell">スペル入力向け</option>
-          </select>
-          <button class="primary" onclick="addNewWord()">追加を申請</button>
-        </div>
-        <p class="muted" style="margin-top: 8px;">申請した単語は、承認されるまで出題・一覧には反映されません。</p>
-        <div id="add-word-msg" role="status" aria-live="polite" style="margin-top: 10px;"></div>
-
-        <h3 style="margin-top: 24px;">登録済みの単語一覧（<span id="word-count">0</span>語）</h3>
-        <div class="table-wrap scroll-y">
-          <table>
-            <thead>
-              <tr>
-                <th>英単語</th>
-                <th>日本語訳</th>
-                <th>形式</th>
-              </tr>
-            </thead>
-            <tbody id="words-list-body"></tbody>
-          </table>
-        </div>
-
-        <h3 style="margin-top: 24px;">承認待ちの単語申請（<span id="pending-count">0</span>件）</h3>
-        <p class="muted">承認・却下は管理者のみが行えます。承認すると、その単語が出題されるようになります。</p>
-        <div id="pending-list"></div>
-
-        <h3 style="margin-top: 24px;">UIテーマ・称号を追加（申請制）</h3>
-        <p class="muted">テーマは色を選んで申請できます。管理者の承認後、ガチャの景品に追加されます。</p>
-        <div class="inline-form">
-          <select id="ui-req-type" onchange="onUiReqTypeChange()" aria-label="種類">
-            <option value="theme">UIテーマ</option>
-            <option value="title">称号</option>
-          </select>
-          <input id="ui-req-name" type="text" placeholder="名前（例: 夕焼けテーマ）" />
-          <select id="ui-req-rarity" aria-label="レア度">
-            <option value="N">N</option>
-            <option value="R" selected>R</option>
-            <option value="SR">SR</option>
-          </select>
-        </div>
-        <div id="ui-req-title-row" class="hidden" style="margin-top: 10px;">
-          <input id="ui-req-title" type="text" placeholder="称号の文字列（例: 夕焼けの勇者）" />
-        </div>
-        <div id="ui-req-colors" style="margin-top: 10px;">
+      <!-- 単語・UIの申請と承認 -->
+      <div id="panel-manage" class="panel hidden" role="tabpanel">
+        <section class="block">
+          <h2>新しい英単語を追加（申請制）</h2>
           <div class="inline-form">
-            <label>背景 <input class="ui-color-input" id="ui-color-bg" type="color" value="#fff7ed" /></label>
-            <label>カード <input class="ui-color-input" id="ui-color-surface" type="color" value="#ffffff" /></label>
-            <label>文字 <input class="ui-color-input" id="ui-color-text" type="color" value="#1e293b" /></label>
-            <label>サブ文字 <input class="ui-color-input" id="ui-color-muted" type="color" value="#64748b" /></label>
-            <label>アクセント <input class="ui-color-input" id="ui-color-accent" type="color" value="#ea580c" /></label>
-            <label>枠線 <input class="ui-color-input" id="ui-color-border" type="color" value="#cbd5e1" /></label>
+            <input type="text" id="new-word-en" autocapitalize="off" spellcheck="false" placeholder="英単語（例: resilient）" aria-label="英単語" />
+            <input type="text" id="new-word-ja" placeholder="日本語訳（例: 回復力のある）" aria-label="日本語訳" onkeydown="if(event.key==='Enter') addNewWord()" />
+            <select id="new-word-mode" aria-label="出題形式">
+              <option value="choice">選択式向け</option>
+              <option value="spell">スペル入力向け</option>
+            </select>
+            <button class="primary" onclick="addNewWord()">追加を申請</button>
           </div>
-          <div id="ui-req-preview" style="margin-top: 10px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px;">
-            <div class="preview-card" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
-              <strong>プレビュー</strong>
-              <div class="preview-muted" style="font-size: 0.85rem;">こんな見た目になります</div>
-              <button class="preview-btn" type="button" style="margin-top: 6px; border: none; padding: 6px 12px; border-radius: 8px;">ボタン</button>
+          <p class="muted">申請した単語は、承認されるまで出題・一覧には反映されません。</p>
+          <div id="add-word-msg" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="block">
+          <div class="row">
+            <h3>登録済みの単語（<span id="word-count">0</span>語）</h3>
+            <input type="search" id="word-search" class="search" placeholder="単語を検索" aria-label="登録済みの単語を検索" oninput="renderWordsList()" />
+          </div>
+          <div class="table-wrap scroll-y">
+            <table>
+              <thead>
+                <tr>
+                  <th>英単語</th>
+                  <th>日本語訳</th>
+                  <th>形式</th>
+                </tr>
+              </thead>
+              <tbody id="words-list-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="block">
+          <h3>承認待ちの単語申請（<span id="pending-count">0</span>件）</h3>
+          <p class="muted">承認・却下は管理者のみが行えます。承認すると、その単語が出題されるようになります。</p>
+          <ul id="pending-list" class="item-list"></ul>
+        </section>
+
+        <section class="block">
+          <h2>UIテーマ・称号を追加（申請制）</h2>
+          <p class="muted">テーマは色を選んで申請できます。管理者の承認後、ガチャの景品に追加されます。</p>
+          <div class="inline-form">
+            <select id="ui-req-type" onchange="onUiReqTypeChange()" aria-label="種類">
+              <option value="theme">UIテーマ</option>
+              <option value="title">称号</option>
+            </select>
+            <input id="ui-req-name" type="text" placeholder="名前（例: 夕焼けテーマ）" aria-label="名前" />
+            <select id="ui-req-rarity" aria-label="レア度">
+              <option value="N">N</option>
+              <option value="R" selected>R</option>
+              <option value="SR">SR</option>
+            </select>
+          </div>
+          <div id="ui-req-title-row" class="hidden form-gap">
+            <input id="ui-req-title" type="text" placeholder="称号の文字列（例: 夕焼けの勇者）" aria-label="称号の文字列" />
+          </div>
+          <div id="ui-req-colors" class="form-gap">
+            <div class="color-grid">
+              <label>背景 <input class="ui-color-input" id="ui-color-bg" type="color" value="#fff7ed" /></label>
+              <label>パネル <input class="ui-color-input" id="ui-color-surface" type="color" value="#ffffff" /></label>
+              <label>文字 <input class="ui-color-input" id="ui-color-text" type="color" value="#1e293b" /></label>
+              <label>サブ文字 <input class="ui-color-input" id="ui-color-muted" type="color" value="#64748b" /></label>
+              <label>アクセント <input class="ui-color-input" id="ui-color-accent" type="color" value="#ea580c" /></label>
+              <label>枠線 <input class="ui-color-input" id="ui-color-border" type="color" value="#cbd5e1" /></label>
+            </div>
+            <div id="ui-req-preview" class="preview">
+              <div class="preview-panel">
+                <strong>プレビュー</strong>
+                <div class="preview-muted">こんな見た目になります</div>
+                <button class="preview-btn" type="button">ボタン</button>
+              </div>
             </div>
           </div>
-        </div>
-        <div style="margin-top: 12px;">
-          <button class="primary" onclick="submitUiItemRequest()">追加を申請</button>
-        </div>
-        <div id="ui-req-msg" class="muted" role="status"></div>
+          <div class="form-gap">
+            <button class="primary" onclick="submitUiItemRequest()">追加を申請</button>
+          </div>
+          <div id="ui-req-msg" class="muted" role="status"></div>
+        </section>
 
-        <h3 style="margin-top: 24px;">承認待ちのUI申請（<span id="ui-pending-count">0</span>件）</h3>
-        <div id="ui-pending-list"></div>
-
+        <section class="block">
+          <h3>承認待ちのUI申請（<span id="ui-pending-count">0</span>件）</h3>
+          <ul id="ui-pending-list" class="item-list"></ul>
+        </section>
       </div>
     </section>
 
