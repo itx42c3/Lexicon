@@ -26,7 +26,7 @@ function mount(root) {
 
     <a class="panel link-row" href="#/training">
       <div>
-        <h2>英文トレーニング</h2>
+        <h2>定期考査対策</h2>
         <p class="muted">長文の穴埋めと例文の並び替え。ひとりでも、最大4人の対戦でも。</p>
       </div>
       <span class="chevron" aria-hidden="true">›</span>

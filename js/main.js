@@ -21,7 +21,7 @@ const ROUTES = {
   words: { view: wordsView, label: "単語帳" },
   me: { view: meView, label: "マイページ" },
   admin: { view: adminView, label: "管理", adminOnly: true },
-  training: { view: trainingView, label: "英文トレーニング", hidden: true, tab: "home" },
+  training: { view: trainingView, label: "定期考査対策", hidden: true, tab: "home" },
   play: { view: gameView, label: "プレイ中", hidden: true }
 };
 
@@ -36,7 +36,7 @@ nav.innerHTML = `<div class="brand">Lexicon</div>` + Object.entries(ROUTES)
   .join("");
 
 function routeName() {
-  // 対戦の招待リンク（?room=XXXXX）から開いたら英文トレーニングへ
+  // 対戦の招待リンク（?room=XXXXX）から開いたら定期考査対策へ
   if (new URLSearchParams(location.search).has("room")) return "training";
   const name = location.hash.replace(/^#\//, "");
   const route = ROUTES[name];
@@ -103,7 +103,7 @@ window.addEventListener("hashchange", async () => {
     if (await requestLeave()) location.hash = target;
     return;
   }
-  // 英文トレーニングの対戦中・プレイ中も同じように確認する
+  // 定期考査対策の対戦中・プレイ中も同じように確認する
   const warning = current && location.hash !== `#/${current.name}` && current.view.guard?.();
   if (warning) {
     const target = location.hash;

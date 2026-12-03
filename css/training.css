@@ -1,4 +1,4 @@
-/* 英文トレーニング。色はテーマの変数を使うので着せ替えが反映される */
+/* 定期考査対策。色はテーマの変数を使うので着せ替えが反映される */
 .view-training { --okbg: color-mix(in srgb, var(--success) 18%, var(--surface)); --ngbg: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
 .view-training > section.stack { display: flex; }
 body.immersive #nav, body.immersive #topbar { display: none; }

@@ -1,4 +1,4 @@
-// 英文トレーニング（穴埋め・並び替え／ひとり・最大4人対戦）の画面
+// 定期考査対策（穴埋め・並び替え／ひとり・最大4人対戦）の画面
 import App from "../training/core.js";
 import Multi from "../training/multi.js";
 import { onActions } from "../ui.js";

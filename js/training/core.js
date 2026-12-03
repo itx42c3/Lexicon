@@ -1,4 +1,4 @@
-// 英文トレーニングの共通部品・内部の画面切り替え・ひとりモード
+// 定期考査対策の共通部品・内部の画面切り替え・ひとりモード
 import cloze from "./cloze.js";
 import order from "./order.js";
 import { esc, toast, setSegment } from "../ui.js";
