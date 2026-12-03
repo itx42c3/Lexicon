@@ -142,6 +142,25 @@
         </div>
         <div class="mode">
           <div class="mode-text">
+            <h3>システム英単語</h3>
+            <p class="muted">管理者が用意したフォルダから単語が出題されます。フォルダと問題数を選んでスタート。正答率60%以上で<strong>ガチャチケット +1</strong>。</p>
+            <div class="inline-form form-gap">
+              <label>フォルダ <select id="sys-folder-select" aria-label="フォルダ"></select></label>
+              <label>問題数
+                <select id="sys-count-select" aria-label="問題数">
+                  <option value="5">5問</option>
+                  <option value="10">10問</option>
+                  <option value="15">15問</option>
+                  <option value="20">20問</option>
+                  <option value="0">全部</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <button class="primary big" id="btn-start-system" onclick="startSystemGame()">スタート</button>
+        </div>
+        <div class="mode">
+          <div class="mode-text">
             <h3>UI着せ替えガチャ <span id="limited-badge" class="badge rarity-SR hidden">限定開催中</span></h3>
             <p class="muted" id="gacha-entry-hint">チケットで画面テーマや称号を集めます。</p>
           </div>
@@ -288,6 +307,30 @@
           <div id="ui-bulk-actions" class="bulk-actions"></div>
           <p class="muted">承認すると、そのテーマ・称号がガチャの景品に追加されます。</p>
           <ul id="ui-pending-list" class="item-list"></ul>
+        </section>
+
+        <section class="block" id="system-admin">
+          <h3>システム英単語（フォルダと単語の管理）</h3>
+          <p class="muted">フォルダを作り、その中に単語を追加します。追加できるのは管理者だけです。プレイヤーは「プレイ」タブの「システム英単語」で、フォルダと問題数を選んで遊べます。</p>
+          <div class="inline-form">
+            <input type="text" id="sys-folder-name" placeholder="フォルダ名（例：Unit 1）" aria-label="フォルダ名" />
+            <button class="primary" onclick="createSystemFolder()">フォルダを作る</button>
+          </div>
+          <div class="inline-form form-gap">
+            <label>フォルダ <select id="sys-admin-folder" aria-label="単語を追加するフォルダ"></select></label>
+          </div>
+          <div class="inline-form form-gap">
+            <input type="text" id="sys-word-en" placeholder="英単語（例: apple）" aria-label="英単語" />
+            <input type="text" id="sys-word-ja" placeholder="日本語訳（例: りんご）" aria-label="日本語訳" />
+            <select id="sys-word-mode" aria-label="出題形式">
+              <option value="choice">選択式</option>
+              <option value="spell">スペル</option>
+            </select>
+            <button class="primary" onclick="addSystemWord()">単語を追加</button>
+          </div>
+          <div id="sys-admin-msg" class="muted" role="status"></div>
+          <h4 class="sub">フォルダ一覧</h4>
+          <ul id="sys-folder-list" class="item-list"></ul>
         </section>
 
         <section class="block" id="gacha-event-admin">

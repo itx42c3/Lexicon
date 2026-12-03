@@ -57,6 +57,8 @@ let uiItemRequests = [];
 let uiItemsCache = [];
 let pendingNickname = ""; // 新規登録時の表示名（onAuthStateChanged側のプロフィール作成で使う）
 let gachaEventsCache = []; // 期間限定ガチャ設定（Firestore gachaEvents）
+let systemFoldersCache = []; // システム英単語のフォルダ（Firestore systemFolders）
+let systemWordsCache = []; // システム英単語（Firestore systemWords、folderIdでフォルダに属する）
 let bulkBusy = false; // 全承認／全却下の二重実行防止
 let masterState = "loading"; // 単語・アイテムの読み込み状況："loading" | "ready" | "error"
 let gachaBusy = false; // ガチャの二重実行防止
@@ -267,7 +269,20 @@ async function loadMasterData() {
     gachaEventsCache = [];
   }
 
+  // システム英単語（コレクション未作成／ルール未反映でも本体は止めない）
+  try {
+    const sfSnap = await getDocs(collection(db, "systemFolders"));
+    systemFoldersCache = sfSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const swSnap = await getDocs(collection(db, "systemWords"));
+    systemWordsCache = swSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    systemFoldersCache = [];
+    systemWordsCache = [];
+  }
+
   renderWordsList();
+  renderSystemFolders();
+  renderSystemAdmin();
   renderPendingList();
   renderUiItemRequests();
   renderGachaEventList();
@@ -567,12 +582,17 @@ function shuffle(list) {
   return a;
 }
 
-function pickQuestions(count = 5) {
-  const pool = wordsCache.filter(w => w.en && w.ja);
+function pickQuestions(count = 5, sourcePool = null) {
+  const pool = (sourcePool || wordsCache).filter(w => w.en && w.ja);
   return shuffle(pool).slice(0, count).map((w, idx) => {
-    const isSpell = idx >= 3 || w.mode === "spell";
-    // 同じ訳の選択肢が並ばないように、訳の重複を除いてから選ぶ
-    const others = [...new Set(pool.map(x => x.ja))].filter(ja => ja !== w.ja);
+    const isSpell = w.mode === "spell" || (w.mode !== "choice" && idx >= Math.max(0, count - 2));
+    // 同じ訳の選択肢が並ばないように、訳の重複を除いてから選ぶ。
+    // フォルダ内の訳が3つ未満しかない場合は全体の単語から選択肢を補う
+    let others = [...new Set(pool.map(x => x.ja))].filter(ja => ja !== w.ja);
+    if (others.length < 3) {
+      const extra = [...new Set(wordsCache.map(x => x.ja))].filter(ja => ja !== w.ja && !others.includes(ja));
+      others = [...others, ...shuffle(extra).slice(0, 3 - others.length)];
+    }
     const options = shuffle([...shuffle(others).slice(0, 3), w.ja]);
     return { ...w, isSpell, options };
   });
@@ -632,6 +652,197 @@ window.startGame = function (mode) {
   if (quitBtn) quitBtn.textContent = "← やめる";
   showScreen("game");
   renderQuestion();
+};
+
+/* ====================== システム英単語 ====================== */
+
+function systemWordsInFolder(folderId) {
+  return systemWordsCache.filter(w => w.folderId === folderId && w.en && w.ja);
+}
+
+// プレイ画面のフォルダ選択肢を描き直す（単語が1つ以上あるフォルダだけ選べる）
+function renderSystemFolders() {
+  const sel = document.getElementById("sys-folder-select");
+  if (!sel) return;
+  const prev = sel.value;
+  const playable = systemFoldersCache
+    .map(f => ({ ...f, count: systemWordsInFolder(f.id).length }))
+    .filter(f => f.count > 0);
+  sel.innerHTML = playable.length
+    ? playable.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || "無題フォルダ")}（${f.count}語）</option>`).join("")
+    : `<option value="">遊べるフォルダがまだありません</option>`;
+  if (playable.some(f => f.id === prev)) sel.value = prev;
+  const startBtn = document.getElementById("btn-start-system");
+  if (startBtn) startBtn.disabled = playable.length === 0;
+}
+
+let lastSystemPlay = null; // { folderId, count } 「もう一度」用
+
+window.startSystemGame = function (folderIdArg, countArg) {
+  if (!currentUser || !userProfile) return;
+  if (masterState !== "ready") {
+    alert(masterState === "error" ? "データを読み込めませんでした。ページを再読み込みしてください。" : "読み込み中です。少し待ってからもう一度お試しください。");
+    return;
+  }
+  const folderId = folderIdArg || document.getElementById("sys-folder-select")?.value;
+  const folder = systemFoldersCache.find(f => f.id === folderId);
+  const pool = folder ? systemWordsInFolder(folderId) : [];
+  if (!folder || pool.length === 0) {
+    alert("単語が入っているフォルダを選んでください。フォルダと単語は管理者が追加します。");
+    return;
+  }
+  const rawCount = countArg ?? document.getElementById("sys-count-select")?.value ?? "5";
+  const wanted = Number(rawCount);
+  const count = wanted === 0 ? pool.length : Math.min(Math.max(1, wanted || 5), pool.length);
+  lastSystemPlay = { folderId, count: rawCount };
+  stopGameTimer();
+  gameSessionId++;
+  game = {
+    mode: "system",
+    folderId,
+    folderName: folder.name || "無題フォルダ",
+    questions: pickQuestions(count, pool),
+    index: 0,
+    correct: 0,
+    missed: [],
+    locked: false,
+    startTime: performance.now(),
+    session: gameSessionId
+  };
+  document.getElementById("game-mode-badge").textContent = `システム英単語：${game.folderName}`;
+  document.getElementById("game-timer").classList.add("hidden");
+  quitArmed = false;
+  const quitBtn = document.getElementById("btn-quit");
+  if (quitBtn) quitBtn.textContent = "← やめる";
+  showScreen("game");
+  renderQuestion();
+};
+
+window.replaySystemGame = function () {
+  if (lastSystemPlay) startSystemGame(lastSystemPlay.folderId, lastSystemPlay.count);
+  else backToMenu("play");
+};
+
+async function finishSystem() {
+  const g = game;
+  const total = g.questions.length;
+  const gainedScore = g.correct * 50;
+  const earnedTicket = g.correct >= Math.ceil(total * 0.6) ? 1 : 0;
+  userProfile.tickets = (userProfile.tickets ?? 0) + earnedTicket;
+  userProfile.score = (userProfile.score ?? 0) + gainedScore;
+  userProfile.clears = (userProfile.clears ?? 0) + 1;
+  renderProfileUI();
+
+  document.getElementById("game-body").innerHTML = `
+    <div class="result">
+      <h2>システム英単語 完了！</h2>
+      <div class="result-detail">フォルダ：<strong>${escapeHtml(g.folderName || "")}</strong></div>
+      <div class="result-score">${g.correct}<small>/ ${total} 問正解</small></div>
+      <div class="result-detail">獲得スコア：<strong>+${gainedScore} pt</strong></div>
+      <div class="result-detail">${earnedTicket > 0 ? '<span class="msg-ok">ガチャチケットを 1枚 獲得しました！</span>' : '<span class="muted">正答率60%以上でガチャチケットがもらえます。</span>'}</div>
+      ${missedReviewHtml(g)}
+      <div class="result-actions">
+        <button class="primary big" onclick="replaySystemGame()">同じフォルダでもう一度</button>
+        <button class="big" onclick="backToMenu('play')">メニューに戻る</button>
+      </div>
+      <div id="game-save-status" role="status" class="muted" style="margin-top: 10px;">保存中…</div>
+    </div>
+  `;
+
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), {
+      tickets: increment(earnedTicket),
+      score: increment(gainedScore),
+      clears: increment(1)
+    });
+    const status = document.getElementById("game-save-status");
+    if (status && game === g) status.textContent = "保存しました";
+    const granted = await grantMilestoneRewards();
+    if (granted.length) showRewardToast(granted);
+  } catch (err) {
+    const status = document.getElementById("game-save-status");
+    if (status && game === g) status.innerHTML = `<span class="msg-err">結果の保存に失敗しました：${escapeHtml(err.message)}</span>`;
+  }
+}
+
+/* ---------- システム英単語の管理（管理者のみ） ---------- */
+
+function renderSystemAdmin() {
+  const folderSel = document.getElementById("sys-admin-folder");
+  const listEl = document.getElementById("sys-folder-list");
+  if (!folderSel || !listEl) return;
+  const prev = folderSel.value;
+  folderSel.innerHTML = systemFoldersCache.length
+    ? systemFoldersCache.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || "無題フォルダ")}（${systemWordsInFolder(f.id).length}語）</option>`).join("")
+    : `<option value="">フォルダがまだありません</option>`;
+  if (systemFoldersCache.some(f => f.id === prev)) folderSel.value = prev;
+  listEl.innerHTML = systemFoldersCache.length ? systemFoldersCache.map(f => {
+    const words = systemWordsInFolder(f.id);
+    return `<li>
+      <div><strong>${escapeHtml(f.name || "無題フォルダ")}</strong> <span class="muted">${words.length}語</span></div>
+      ${words.length ? `<div class="muted">${words.map(w => `${escapeHtml(w.en)}（${escapeHtml(w.ja)}） <button class="small" onclick="deleteSystemWord('${w.id}')">削除</button>`).join(" / ")}</div>` : `<div class="muted">単語はまだありません</div>`}
+      <div style="margin-top:6px;"><button class="small" onclick="deleteSystemFolder('${f.id}')">フォルダを削除（中の単語も削除）</button></div>
+    </li>`;
+  }).join("") : `<li class="muted">フォルダはまだありません。下のフォームから作ってください。</li>`;
+}
+
+window.createSystemFolder = async function () {
+  const msg = document.getElementById("sys-admin-msg");
+  if (!isAdminUser()) { if (msg) msg.innerHTML = `<span class="msg-err">フォルダの作成は管理者のみが行えます。</span>`; return; }
+  const nameEl = document.getElementById("sys-folder-name");
+  const name = nameEl.value.trim();
+  if (!name) { if (msg) msg.innerHTML = `<span class="msg-err">フォルダ名を入力してください。</span>`; return; }
+  if (systemFoldersCache.some(f => f.name === name)) { if (msg) msg.innerHTML = `<span class="msg-err">同じ名前のフォルダがすでにあります。</span>`; return; }
+  try {
+    await addDoc(collection(db, "systemFolders"), { name, createdBy: currentUser.uid, createdAt: serverTimestamp() });
+    nameEl.value = "";
+    if (msg) msg.innerHTML = `<span class="msg-ok">フォルダ「${escapeHtml(name)}」を作りました。</span>`;
+    await loadMasterData();
+  } catch (err) {
+    if (msg) msg.innerHTML = `<span class="msg-err">作成に失敗しました：${escapeHtml(err.message)}（firestore.rules の反映が必要な場合があります）</span>`;
+  }
+};
+
+window.addSystemWord = async function () {
+  const msg = document.getElementById("sys-admin-msg");
+  if (!isAdminUser()) { if (msg) msg.innerHTML = `<span class="msg-err">単語の追加は管理者のみが行えます。</span>`; return; }
+  const folderId = document.getElementById("sys-admin-folder")?.value;
+  const enEl = document.getElementById("sys-word-en");
+  const jaEl = document.getElementById("sys-word-ja");
+  const modeEl = document.getElementById("sys-word-mode");
+  const en = enEl.value.trim();
+  const ja = jaEl.value.trim();
+  if (!folderId) { if (msg) msg.innerHTML = `<span class="msg-err">先にフォルダを作ってください。</span>`; return; }
+  if (!en || !ja) { if (msg) msg.innerHTML = `<span class="msg-err">英単語と日本語訳の両方を入力してください。</span>`; return; }
+  if (systemWordsInFolder(folderId).some(w => (w.en || "").toLowerCase() === en.toLowerCase())) {
+    if (msg) msg.innerHTML = `<span class="msg-err">そのフォルダにはすでに同じ単語があります。</span>`;
+    return;
+  }
+  try {
+    await addDoc(collection(db, "systemWords"), { folderId, en, ja, mode: modeEl?.value || "choice", createdBy: currentUser.uid, createdAt: serverTimestamp() });
+    enEl.value = ""; jaEl.value = "";
+    if (msg) msg.innerHTML = `<span class="msg-ok">「${escapeHtml(en)}」を追加しました。</span>`;
+    await loadMasterData();
+  } catch (err) {
+    if (msg) msg.innerHTML = `<span class="msg-err">追加に失敗しました：${escapeHtml(err.message)}（firestore.rules の反映が必要な場合があります）</span>`;
+  }
+};
+
+window.deleteSystemWord = async function (wordId) {
+  if (!isAdminUser()) { alert("削除は管理者のみが行えます。"); return; }
+  try { await deleteDoc(doc(db, "systemWords", wordId)); await loadMasterData(); }
+  catch (err) { alert("削除に失敗しました：" + err.message); }
+};
+
+window.deleteSystemFolder = async function (folderId) {
+  if (!isAdminUser()) { alert("削除は管理者のみが行えます。"); return; }
+  try {
+    const batch = writeBatch(db);
+    systemWordsInFolder(folderId).forEach(w => batch.delete(doc(db, "systemWords", w.id)));
+    batch.delete(doc(db, "systemFolders", folderId));
+    await batch.commit();
+    await loadMasterData();
+  } catch (err) { alert("削除に失敗しました：" + err.message); }
 };
 
 function leaveGame(tab) {
@@ -760,7 +971,7 @@ window.submitChoice = function (optIdx) {
   if (game.mode === "battle" && performance.now() - game.shownAt < 200) return;
   const q = game.questions[game.index];
   const isRight = q.options[optIdx] === q.ja;
-  if (game.mode === "study") {
+  if (game.mode !== "battle") {
     document.querySelectorAll("#game-body .choices button").forEach((btn, i) => {
       btn.disabled = true;
       if (q.options[i] === q.ja) btn.classList.add("correct");
@@ -797,7 +1008,7 @@ window.submitSpell = function () {
     input?.focus();
     return;
   }
-  if (game.mode === "study") {
+  if (game.mode !== "battle") {
     input.disabled = true;
     document.getElementById("spell-submit-btn").disabled = true;
   }
@@ -822,6 +1033,7 @@ function finishGame() {
   document.getElementById("game-count").textContent = "完了";
   document.getElementById("btn-quit").textContent = "← メニュー";
   if (game.mode === "study") finishStudy();
+  else if (game.mode === "system") finishSystem();
   else finishBattle();
 }
 
