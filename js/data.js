@@ -335,6 +335,15 @@ export async function saveEvent({ name, start, end, specialThemeId }) {
   });
   await loadMaster();
 }
+export async function updateEvent(id, { name, start, end, specialThemeId }) {
+  await updateDoc(doc(db, "gachaEvents", id), {
+    name,
+    startAt: new Date(start).toISOString(),
+    endAt: new Date(end).toISOString(),
+    specialThemeId
+  });
+  await loadMaster();
+}
 export async function deleteEvent(id) {
   await deleteDoc(doc(db, "gachaEvents", id));
   await loadMaster();
