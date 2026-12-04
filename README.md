@@ -126,4 +126,9 @@ Firestore の `uiItems` コレクションに同じ `id` がある場合はそ�
 - 登録済み単語の正データは data/words.json（en/ja/mode の配列）。
 - アプリは起動時に data/words.json を読み、取得できない場合のみ Firestore の words を読む。
 - 管理者が単語申請を承認したら、承認した単語を data/words.json に追記してコミット・プッシュすること。
+
+## UIアイテムの運用（data/ui-items.json）
+- UIアイテム（テーマ／称号）の追加分・上書き分の正データは data/ui-items.json（id を持つアイテムオブジェクトの配列）。
+- 基本定義は ui-items.js の UI_ITEMS が土台で、アプリは起動時に data/ui-items.json を読み、同じ id は上書き、追加分はマージする。data/ui-items.json が取得できない場合のみ Firestore の uiItems を読む。
+- UIアイテムの追加・変更は data/ui-items.json を直接編集してコミット・プッシュすること（申請・承認フローは終了）。
   
