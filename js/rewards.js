@@ -36,7 +36,7 @@ export const isClear = (correct, total) => total > 0 && correct / total >= CLEAR
 
 /* ---------- マンスリーマップ ---------- */
 
-export const MAP_SIZE = 300;
+export const MAP_SIZE = 5000;
 export const REWARD_INTERVAL = 5;
 export const GOAL_TICKETS = 10;
 export const GOAL_FALLBACK_SCORE = 5000; // 未所持のアイテムがないときの代わり
