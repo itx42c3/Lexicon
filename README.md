@@ -121,3 +121,9 @@ Firestore の `uiItems` コレクションに同じ `id` がある場合はそ�
 ## 今後の課題
 
 - 対戦スコアの改ざんを完全に防ぐには、Cloud Functionsなどでのサーバー側採点が必要です
+
+## 単語データの運用（data/words.json）
+- 登録済み単語の正データは data/words.json（en/ja/mode の配列）。
+- アプリは起動時に data/words.json を読み、取得できない場合のみ Firestore の words を読む。
+- 管理者が単語申請を承認したら、承認した単語を data/words.json に追記してコミット・プッシュすること。
+  
