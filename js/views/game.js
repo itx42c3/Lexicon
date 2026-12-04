@@ -32,7 +32,7 @@ export function startGame({ mode, folderId, count }) {
   endSession();
   game = {
     mode, folderId, folderName, count,
-    questions: pickQuestions(size, pool, state.words),
+    questions: pickQuestions(size, pool, state.words, { spellAll: mode === "system" }),
     index: 0, correct: 0, marks: [], missed: [], answerMs: 0,
     locked: false, finished: false, startTime: performance.now()
   };

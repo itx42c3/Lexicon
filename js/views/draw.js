@@ -1,6 +1,6 @@
 // ガチャの抽選画面（全画面）：チャージ → 1つずつ開封 → 結果一覧
 import { state, emit } from "../state.js";
-import { activeGachaEvent, drawGachaItem } from "../logic.js";
+import { activeGachaEvent, activeGachaEvents, drawGachaItem } from "../logic.js";
 import { spendTicketsOnDraws, equip, grantMilestones } from "../data.js";
 import { nameBand, titleBand } from "../theme.js";
 import { $, $$, esc, fmt, toast, busy, onActions } from "../ui.js";
@@ -29,16 +29,18 @@ const rarity = item => (Object.hasOwn(RANK, item.rarity) ? item.rarity : "N");
 const tier = r => (r.special ? 5 : RANK[rarity(r.item)]);
 
 // チケットを使って抽選し、抽選画面へ移る。結果は演出の前に保存される
-export function startDraw({ count, limited }) {
+export function startDraw({ count, limited, eventId = null }) {
   if (pulling || state.master !== "ready") return;
-  const event = limited ? activeGachaEvent(state.events) : null;
+  // 複数同時開催に対応：eventId で指定された開催中イベントを使う（未指定なら先頭の開催中イベント）
+  const event = !limited ? null
+    : activeGachaEvents(state.events).find(ev => ev.id === eventId) || activeGachaEvent(state.events);
   if (limited && !event) return toast("期間限定ガチャは開催期間中のみ引けます。", "error");
   if ((state.profile.tickets ?? 0) < count) return toast("チケットが足りません。", "error");
   const draws = Array.from({ length: count }, () => drawGachaItem(state.items, event)).filter(d => d.item);
   if (!draws.length) return;
 
   endDraw();
-  const current = draw = { count, limited, phase: "charge", results: null, bonus: 0, index: 0, ready: false };
+  const current = draw = { count, limited, eventId: event?.id || null, phase: "charge", results: null, bonus: 0, index: 0, ready: false };
   pulling = true;
   if (location.hash !== "#/draw") location.hash = "#/draw";
   else render();
@@ -124,7 +126,9 @@ function revealHtml() {
 function summaryHtml() {
   const news = draw.results.filter(r => !r.isDuplicate).length;
   const tickets = state.profile.tickets ?? 0;
-  const event = draw.limited ? activeGachaEvent(state.events) : null;
+  const event = draw.limited
+    ? activeGachaEvents(state.events).find(ev => ev.id === draw.eventId) || activeGachaEvent(state.events)
+    : null;
   const canAgain = !pulling && tickets >= draw.count && (!draw.limited || event);
   return `
     <div class="summary">
@@ -168,7 +172,7 @@ function mount(root) {
       render();
     },
     skip: () => { draw.phase = "summary"; render(); },
-    again: () => startDraw({ count: draw.count, limited: draw.limited }),
+    again: () => startDraw({ count: draw.count, limited: draw.limited, eventId: draw.eventId }),
     equip: el => {
       const item = state.items.find(i => i.id === el.dataset.id);
       if (item) busy(el, () => equip(item), "装備を保存できませんでした");

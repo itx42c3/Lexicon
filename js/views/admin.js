@@ -1,13 +1,14 @@
 // 管理（管理者のみ）：システム英単語、期間限定ガチャ、お知らせ投稿（申請受付は終了したため承認機能はない）
 import { state, isAdmin, folderWords } from "../state.js";
-import { specialThemeForEvent, activeGachaEvent } from "../logic.js";
+import { specialThemeForEvent, activeGachaEvents } from "../logic.js";
 import {
   loadSystemWords,
-  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, deleteEvent, postNotice
+  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, updateEvent, deleteEvent, postNotice
 } from "../data.js";
 import { $, $$, esc, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
 
 let tab = "system";
+let editingEventId = null; // 限定ガチャの編集中イベント（null は新規作成）
 const openFolders = new Set();
 
 function mount(root) {
@@ -38,13 +39,14 @@ function mount(root) {
 
     <div data-tab="events">
       <form class="panel stack" id="event-form">
-        <h2>期間限定ガチャを作る</h2>
+        <h2 id="event-form-title">期間限定ガチャを作る</h2>
         <label class="field">ガチャ名<input name="eventName" placeholder="夏祭りガチャ"></label>
         <label class="field">開始<input type="datetime-local" name="start"></label>
         <label class="field">終了<input type="datetime-local" name="end"></label>
         <label class="field">特別テーマ（1%で排出）<select name="special"></select></label>
-        <button class="btn btn-primary">限定ガチャを保存</button>
-        <p class="muted">内容を変えるときは、削除してから作り直してください。</p>
+        <button class="btn btn-primary" id="event-submit">限定ガチャを保存</button>
+        <button class="btn" type="button" data-action="cancelEventEdit" id="event-cancel" hidden>編集をやめる</button>
+        <p class="muted">限定ガチャは複数作れて、期間が重なれば同時開催になります。内容を変えるときは「設定済み」の編集ボタンから。</p>
       </form>
       <h2>設定済み</h2>
       <ul class="rows" id="events"></ul>
@@ -116,10 +118,14 @@ function mount(root) {
     const specialThemeId = f.special.value;
     if (!name || !start || !end || !specialThemeId) return toast("ガチャ名・開始・終了・特別テーマをすべて入力してください。", "error");
     if (new Date(start) >= new Date(end)) return toast("終了日時は開始日時より後にしてください。", "error");
-    busy($("button", f), async () => {
-      await saveEvent({ name, start, end, specialThemeId });
+    const editing = editingEventId;
+    busy($("#event-submit", f), async () => {
+      if (editing) await updateEvent(editing, { name, start, end, specialThemeId });
+      else await saveEvent({ name, start, end, specialThemeId });
+      editingEventId = null;
       f.reset();
-      toast(`限定ガチャ「${name}」を保存しました。`);
+      syncEventForm(root);
+      toast(editing ? `限定ガチャ「${name}」を変更しました。` : `限定ガチャ「${name}」を保存しました。`);
     }, "保存できませんでした");
   });
 
@@ -140,12 +146,50 @@ function mount(root) {
         busy(el, () => deleteFolder(el.dataset.id), "削除できませんでした");
       }
     },
+    editEvent: el => {
+      const ev = state.events.find(e => e.id === el.dataset.id);
+      if (!ev) return;
+      const f = $("#event-form", root);
+      f.eventName.value = ev.name || "";
+      f.start.value = toLocalInput(ev.startAt);
+      f.end.value = toLocalInput(ev.endAt);
+      if (ev.specialThemeId) f.special.value = ev.specialThemeId;
+      editingEventId = ev.id;
+      syncEventForm(root);
+      f.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    cancelEventEdit: () => {
+      editingEventId = null;
+      $("#event-form", root).reset();
+      syncEventForm(root);
+    },
     delEvent: async el => {
       if (await confirmDialog({ title: `「${el.dataset.label}」を削除しますか？`, ok: "削除する", danger: true })) {
+        if (editingEventId === el.dataset.id) {
+          editingEventId = null;
+          $("#event-form", root).reset();
+          syncEventForm(root);
+        }
         busy(el, () => deleteEvent(el.dataset.id), "削除できませんでした");
       }
     }
   });
+}
+
+// ISO文字列 → datetime-local の値（ローカル時刻）
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// 限定ガチャフォームの見出し・ボタンを作成／編集モードに合わせる
+function syncEventForm(root) {
+  const editing = editingEventId != null;
+  $("#event-form-title", root).textContent = editing ? "期間限定ガチャを編集" : "期間限定ガチャを作る";
+  $("#event-submit", root).textContent = editing ? "変更を保存" : "限定ガチャを保存";
+  $("#event-cancel", root).hidden = !editing;
 }
 
 // 選択中の値を保ったまま <select> の中身を差し替える
@@ -182,15 +226,17 @@ function update(root) {
 
   fillSelect($("#event-form", root).special,
     state.items.filter(i => i.limitedOnly).map(i => [i.id, i.name]), "読み込み中…");
+  syncEventForm(root);
   const date = v => (v ? new Date(v).toLocaleString("ja-JP") : "?");
-  const active = activeGachaEvent(state.events);
+  const activeIds = new Set(activeGachaEvents(state.events).map(ev => ev.id));
   $("#events", root).innerHTML = state.events.map(ev => `
     <li>
       <div class="grow">
-        <strong>${esc(ev.name || "期間限定ガチャ")}</strong> ${active?.id === ev.id ? `<span class="tag tag-hot">開催中</span>` : ""}
+        <strong>${esc(ev.name || "期間限定ガチャ")}</strong> ${activeIds.has(ev.id) ? `<span class="tag tag-hot">開催中</span>` : ""} ${editingEventId === ev.id ? `<span class="tag">編集中</span>` : ""}
         <div class="muted">${esc(date(ev.startAt))} 〜 ${esc(date(ev.endAt))}</div>
-        <div class="muted">特別テーマ：${esc(specialThemeForEvent(ev, state.items)?.name || "未設定（3種からランダム）")}${ev.enabled === false ? "、無効（旧形式の設定）" : ""}</div>
+        <div class="muted">特別テーマ：${esc(specialThemeForEvent(ev, state.items)?.name || "未設定（限定テーマからランダム）")}${ev.enabled === false ? "、無効（旧形式の設定）" : ""}</div>
       </div>
+      <button class="btn btn-small" data-action="editEvent" data-id="${esc(ev.id)}">編集</button>
       <button class="btn btn-small" data-action="delEvent" data-id="${esc(ev.id)}" data-label="${esc(ev.name || "期間限定ガチャ")}">削除</button>
     </li>`).join("") || `<li class="empty">限定ガチャは未設定です。</li>`;
 
@@ -208,4 +254,4 @@ function update(root) {
     </li>`).join("") || `<li class="empty">お知らせはまだありません。</li>`;
 }
 
-export default { mount, update, reset() { tab = "system"; openFolders.clear(); } };
+export default { mount, update, reset() { tab = "system"; editingEventId = null; openFolders.clear(); } };

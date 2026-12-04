@@ -1,6 +1,6 @@
 // ガチャ画面
 import { state, ownedIds } from "../state.js";
-import { activeGachaEvent, specialThemeForEvent, normalPool, drawWeightOf, drawGachaItem } from "../logic.js";
+import { activeGachaEvents, specialThemeForEvent, normalPool, drawWeightOf, drawGachaItem } from "../logic.js";
 import { $, $$, esc, fmt, onActions } from "../ui.js";
 import { startDraw, isPulling, resetDraw } from "./draw.js";
 
@@ -15,15 +15,7 @@ function mount(root) {
       <p id="hint"></p>
     </section>
 
-    <section class="panel limited" id="limited" hidden>
-      <h2><span class="tag tag-hot">限定</span> <span id="ev-name"></span></h2>
-      <p class="muted" id="ev-period"></p>
-      <p id="ev-special"></p>
-      <div class="pull-buttons">
-        <button class="btn btn-primary btn-big" data-action="pull" data-count="1" data-limited="1">1回引く<small>チケット1枚</small></button>
-        <button class="btn btn-big" data-action="pull" data-count="10" data-limited="1">10連<small>チケット10枚</small></button>
-      </div>
-    </section>
+    <div id="limited-list"></div>
 
     <section class="panel">
       <h2>通常ガチャ</h2>
@@ -46,7 +38,7 @@ function mount(root) {
     </section>`;
 
   onActions(root, {
-    pull: el => startDraw({ count: Number(el.dataset.count), limited: !!el.dataset.limited })
+    pull: el => startDraw({ count: Number(el.dataset.count), limited: !!el.dataset.limited, eventId: el.dataset.eventId || null })
   });
   clock = setInterval(() => update(root), 30000); // 開催期間の開始・終了を反映する
 }
@@ -63,17 +55,21 @@ function update(root) {
     : tickets > 0 ? `10連まであと${10 - tickets}枚です。`
     : "単語学習で3問以上正解すると1枚もらえます。";
 
-  const event = activeGachaEvent(state.events);
-  $("#limited", root).hidden = !event;
-  if (event) {
-    const date = v => new Date(v).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  // 開催中の限定ガチャはすべて並べ、それぞれ選んで回せる
+  const date = v => new Date(v).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("#limited-list", root).innerHTML = activeGachaEvents(state.events).map(event => {
     const special = specialThemeForEvent(event, state.items);
-    $("#ev-name", root).textContent = event.name || "期間限定ガチャ";
-    $("#ev-period", root).textContent = `${date(event.startAt)} 〜 ${date(event.endAt)}`;
-    $("#ev-special", root).textContent = special
-      ? `1%で「${special.name}」が出ます。`
-      : "1%で色以外も変わる特別テーマが出ます。";
-  }
+    return `
+    <section class="panel limited">
+      <h2><span class="tag tag-hot">限定</span> ${esc(event.name || "期間限定ガチャ")}</h2>
+      <p class="muted">${date(event.startAt)} 〜 ${date(event.endAt)}</p>
+      <p>${special ? `1%で「${esc(special.name)}」が出ます。` : "1%で色以外も変わる特別テーマが出ます。"}</p>
+      <div class="pull-buttons">
+        <button class="btn btn-primary btn-big" data-action="pull" data-count="1" data-limited="1" data-event-id="${esc(event.id)}">1回引く<small>チケット1枚</small></button>
+        <button class="btn btn-big" data-action="pull" data-count="10" data-limited="1" data-event-id="${esc(event.id)}">10連<small>チケット10枚</small></button>
+      </div>
+    </section>`;
+  }).join("");
   $$("[data-action=pull]", root).forEach(b => { b.disabled = !ready || isPulling() || tickets < Number(b.dataset.count); });
   $("#earn", root).hidden = tickets > 0;
 

@@ -4,7 +4,7 @@ import {
   deleteUser, EmailAuthProvider, reauthenticateWithCredential
 } from "../firebase.js";
 import { state, ownedIds } from "../state.js";
-import { titleRarityOf } from "../logic.js";
+import { titleRarityOf, byRarityThenName } from "../logic.js";
 import { equip, saveNickname, deleteProfileDoc } from "../data.js";
 import { nameBand, titleBand, bandColors } from "../theme.js";
 import { $, $$, esc, fmt, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
@@ -162,8 +162,8 @@ function update(root) {
       <div><dt>アイテム</dt><dd>${owned.size}</dd></div>
     </dl>`;
 
-  // 持っているものだけを表示する
-  const mine = kind => state.items.filter(i => i.type === kind && owned.has(i.id));
+  // 持っているものだけを、テーマ・称号それぞれレア度が高い順→名前の五十音順で表示する
+  const mine = kind => state.items.filter(i => i.type === kind && owned.has(i.id)).sort(byRarityThenName);
 
   $("#themes", root).innerHTML = mine("theme").map(i => {
     const on = p.equippedTheme === i.theme;
