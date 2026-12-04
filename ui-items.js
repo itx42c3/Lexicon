@@ -45,9 +45,9 @@ export const UI_ITEMS = [
 
   // 期間限定ガチャ専用の特別テーマ（limitedOnly: 通常ガチャでは排出されない。
   // 色だけでなくフォント・背景・角丸も変わる。CSSは css/themes.css の body[data-theme="..."] で定義）
-  { id: "theme_aurora", type: "theme", theme: "aurora", name: "オーロラテーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
-  { id: "theme_galaxy", type: "theme", theme: "galaxy", name: "銀河テーマ（限定）", rarity: "SR", limitedOnly: true, special: true },
-  { id: "theme_royale_gold", type: "theme", theme: "royale-gold", name: "黄金テーマ（限定）", rarity: "SR", limitedOnly: true, special: true }
+  { id: "theme_aurora", type: "theme", theme: "aurora", name: "オーロラテーマ（限定）", rarity: "UR", limitedOnly: true, special: true },
+  { id: "theme_galaxy", type: "theme", theme: "galaxy", name: "銀河テーマ（限定）", rarity: "UR", limitedOnly: true, special: true },
+  { id: "theme_royale_gold", type: "theme", theme: "royale-gold", name: "黄金テーマ（限定）", rarity: "UR", limitedOnly: true, special: true }
 ];
 
 // 全員が最初から所持しているアイテムの id
