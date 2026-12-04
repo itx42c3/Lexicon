@@ -1,8 +1,11 @@
 // ホーム：遊び方を選ぶ
 import { state, folderWords, prefs } from "../state.js";
+import { loadSystemWords } from "../data.js";
 import { nameBand, titleBand } from "../theme.js";
-import { $, esc, fmt, onActions, setSegment } from "../ui.js";
+import { $, esc, fmt, onActions, setSegment, toast } from "../ui.js";
 import { startGame } from "./game.js";
+
+let systemLoading = false;
 
 const COUNTS = [["5", "5問"], ["10", "10問"], ["15", "15問"], ["20", "20問"], ["0", "全部"]];
 function mount(root) {
@@ -51,7 +54,19 @@ function mount(root) {
     study: () => startGame({ mode: "study" }),
     battle: () => startGame({ mode: "battle" }),
     count: el => { count = el.dataset.value; prefs.set("count", count); setSegment(root, "count", count); },
-    system: () => startGame({ mode: "system", folderId: folder.value, count })
+    // システム英単語はホーム表示では読まず、開始ボタンが押されたときに初めて読む。
+    // 読み込んだ直後はフォルダ一覧を表示し、フォルダを選んでもう一度押すと出題する。
+    system: async el => {
+      if (state.systemLoaded) return startGame({ mode: "system", folderId: folder.value, count });
+      systemLoading = true;
+      el.disabled = true;
+      el.textContent = "読み込み中…";
+      await loadSystemWords();
+      systemLoading = false;
+      el.textContent = "このフォルダで始める";
+      update(root);
+      if (state.folders.some(f => folderWords(f.id).length)) toast("フォルダを読み込みました。フォルダを選んで始めてください。");
+    }
   });
 }
 
@@ -75,15 +90,17 @@ function update(root) {
     : `出題できる単語がまだありません。<a href="#/me">マイページ</a>の「申請」から追加できます。`;
   root.querySelectorAll("[data-play]").forEach(b => { b.disabled = !ready || !hasWords; });
 
+  // システム英単語はホーム表示では読まない（読み込みは開始ボタン押下時）
   const select = $("#home-folder", root);
   const chosen = select.value || prefs.get("folder", "");
   const playable = state.folders.map(f => ({ ...f, n: folderWords(f.id).length })).filter(f => f.n > 0);
   select.innerHTML = playable.length
     ? playable.map(f => `<option value="${esc(f.id)}">${esc(f.name || "無題フォルダ")}（${f.n}語）</option>`).join("")
-    : `<option value="">${ready ? "遊べるフォルダはまだありません" : "読み込み中…"}</option>`;
+    : `<option value="">${systemLoading ? "読み込み中…" : state.systemLoaded ? "遊べるフォルダはまだありません" : "「このフォルダで始める」を押すと読み込みます"}</option>`;
   if (playable.some(f => f.id === chosen)) select.value = chosen;
   select.disabled = !playable.length;
-  $("#home-system", root).disabled = !playable.length;
+  // 未読み込みのうちは「押すと読み込む」ために有効にしておく
+  $("#home-system", root).disabled = systemLoading || (state.systemLoaded ? !playable.length : !ready);
 }
 
 export default { mount, update };

@@ -1,41 +1,23 @@
-// 管理（管理者のみ）：申請の承認、システム英単語、期間限定ガチャ
+// 管理（管理者のみ）：システム英単語、期間限定ガチャ、お知らせ投稿（申請受付は終了したため承認機能はない）
 import { state, isAdmin, folderWords } from "../state.js";
 import { specialThemeForEvent, activeGachaEvent } from "../logic.js";
 import {
-  loadMaster, approveWord, rejectWord, approveUiItem, rejectUiItem,
-  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, deleteEvent
+  loadSystemWords,
+  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, deleteEvent, postNotice
 } from "../data.js";
-import { $, $$, esc, safeColor, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
+import { $, $$, esc, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
 
-let tab = "words";
-let working = false;           // 全承認／全却下の二重実行防止
-const inFlight = new Set();    // 承認・却下の二重押し防止
+let tab = "system";
 const openFolders = new Set();
-
-const KINDS = {
-  word: { list: () => state.wordRequests, approve: approveWord, reject: rejectWord },
-  ui: { list: () => state.uiRequests, approve: approveUiItem, reject: rejectUiItem }
-};
 
 function mount(root) {
   root.innerHTML = `
     <div class="segment wrap" role="group" aria-label="管理の内容">
-      <button data-seg="tab" data-value="words" data-action="tab">単語申請 <b id="n-word"></b></button>
-      <button data-seg="tab" data-value="ui" data-action="tab">デザイン申請 <b id="n-ui"></b></button>
       <button data-seg="tab" data-value="system" data-action="tab">システム英単語</button>
       <button data-seg="tab" data-value="events" data-action="tab">限定ガチャ</button>
+      <button data-seg="tab" data-value="notices" data-action="tab">通知投稿</button>
     </div>
-
-    <div data-tab="words">
-      <p class="muted">承認すると、その単語が出題されるようになります。</p>
-      <div class="bulk" id="bulk-word"></div>
-      <ul class="rows" id="req-word"></ul>
-    </div>
-    <div data-tab="ui">
-      <p class="muted">承認すると、ガチャの景品に追加されます。</p>
-      <div class="bulk" id="bulk-ui"></div>
-      <ul class="rows" id="req-ui"></ul>
-    </div>
+    <p class="muted">単語・デザインの申請受付は終了しました。</p>
 
     <div data-tab="system">
       <form class="panel stack" id="folder-form">
@@ -66,6 +48,18 @@ function mount(root) {
       </form>
       <h2>設定済み</h2>
       <ul class="rows" id="events"></ul>
+    </div>
+
+    <div data-tab="notices">
+      <form class="panel stack" id="notice-form">
+        <h2>お知らせを投稿</h2>
+        <label class="field">タイトル<input name="noticeTitle" placeholder="メンテナンスのお知らせ"></label>
+        <label class="field">本文<textarea name="noticeBody" rows="5" placeholder="本文を入力してください"></textarea></label>
+        <button class="btn btn-primary">投稿する</button>
+        <p class="muted">投稿すると、全ユーザーのログイン時にダイアログで表示され、マイページの通知にも載ります。</p>
+      </form>
+      <h2>投稿済み</h2>
+      <ul class="rows" id="notices"></ul>
     </div>`;
 
   $("#folder-form", root).addEventListener("submit", e => {
@@ -100,6 +94,19 @@ function mount(root) {
     }, "追加できませんでした");
   });
 
+  $("#notice-form", root).addEventListener("submit", e => {
+    e.preventDefault();
+    const f = e.target;
+    const title = f.noticeTitle.value.trim();
+    const body = f.noticeBody.value.trim();
+    if (!title || !body) return toast("タイトルと本文の両方を入力してください。", "error");
+    busy($("button", f), async () => {
+      await postNotice({ title, body });
+      f.reset();
+      toast("お知らせを投稿しました。");
+    }, "投稿できませんでした");
+  });
+
   $("#event-form", root).addEventListener("submit", e => {
     e.preventDefault();
     const f = e.target;
@@ -123,10 +130,6 @@ function mount(root) {
 
   onActions(root, {
     tab: el => { tab = el.dataset.value; update(root); },
-    approve: el => decide(el.dataset.kind, el.dataset.id, "approve"),
-    reject: el => decide(el.dataset.kind, el.dataset.id, "reject"),
-    approveAll: el => decideAll(root, el.dataset.kind, "approve"),
-    rejectAll: el => decideAll(root, el.dataset.kind, "reject"),
     delWord: async el => {
       if (await confirmDialog({ title: `「${el.dataset.label}」を削除しますか？`, ok: "削除する", danger: true })) {
         busy(el, () => deleteSystemWord(el.dataset.id), "削除できませんでした");
@@ -145,65 +148,6 @@ function mount(root) {
   });
 }
 
-async function runDecision(kind, request, action) {
-  if (inFlight.has(request.id)) return false;
-  inFlight.add(request.id);
-  try {
-    await KINDS[kind][action](request);
-    return true;
-  } catch (err) {
-    toast(`${action === "approve" ? "承認" : "却下"}できませんでした：${err.message}`, "error");
-    return false;
-  } finally {
-    inFlight.delete(request.id);
-  }
-}
-
-async function decide(kind, id, action) {
-  if (!isAdmin() || working) return;
-  const request = KINDS[kind].list().find(r => r.id === id);
-  if (request && await runDecision(kind, request, action)) await loadMaster();
-}
-
-async function decideAll(root, kind, action) {
-  const list = [...KINDS[kind].list()];
-  if (!isAdmin() || working || !list.length) return;
-  const verb = action === "approve" ? "承認" : "却下";
-  const ok = await confirmDialog({ title: `${list.length}件をすべて${verb}しますか？`, ok: `すべて${verb}`, danger: action === "reject" });
-  if (!ok || working) return;
-  working = true;
-  update(root);
-  let done = 0;
-  try {
-    for (const request of list) if (await runDecision(kind, request, action)) done++;
-  } finally {
-    working = false;
-    await loadMaster();
-    toast(`${done}件を${verb}しました。`);
-  }
-}
-
-function requestRows(kind) {
-  const list = KINDS[kind].list();
-  if (!list.length) return `<li class="empty">承認待ちはありません。</li>`;
-  return list.map(r => {
-    const body = kind === "word"
-      ? `<strong class="en">${esc(r.en)}</strong> ${esc(r.ja)} <span class="tag">${r.mode === "spell" ? "スペル" : "選択"}</span>`
-      : `<span class="tag rarity-${esc(r.rarity || "R")}">${esc(r.rarity || "R")}</span> <strong>${esc(r.name)}</strong>
-         <span class="tag">${r.type === "title" ? "称号" : "テーマ"}</span>
-         ${r.type === "title" ? `<div>「${esc(r.title)}」</div>` : ""}
-         ${r.type === "theme" && r.colors ? `<div class="dots">${["bg", "surface", "text", "accent", "border"].map(k => `<i title="${k}" style="background:${safeColor(r.colors[k], "#fff")}"></i>`).join("")}</div>` : ""}`;
-    return `
-      <li>
-        <div class="grow">${body}<div class="muted">申請者：${esc(r.requestedByName || "不明")}</div></div>
-        <div class="row-actions">
-          <button class="btn btn-small btn-primary" data-action="approve" data-kind="${kind}" data-id="${esc(r.id)}" ${working ? "disabled" : ""}>承認</button>
-          <button class="btn btn-small" data-action="reject" data-kind="${kind}" data-id="${esc(r.id)}" ${working ? "disabled" : ""}>却下</button>
-        </div>
-      </li>`;
-  }).join("");
-}
-
 // 選択中の値を保ったまま <select> の中身を差し替える
 function fillSelect(select, options, emptyLabel) {
   const previous = select.value;
@@ -217,14 +161,8 @@ function update(root) {
   setSegment(root, "tab", tab);
   $$("[data-tab]", root).forEach(el => { el.hidden = el.dataset.tab !== tab; });
 
-  for (const kind of ["word", "ui"]) {
-    const n = KINDS[kind].list().length;
-    $(`#n-${kind}`, root).textContent = n || "";
-    $(`#req-${kind}`, root).innerHTML = requestRows(kind);
-    $(`#bulk-${kind}`, root).innerHTML = n ? `
-      <button class="btn btn-small btn-primary" data-action="approveAll" data-kind="${kind}" ${working ? "disabled" : ""}>全て承認（${n}件）</button>
-      <button class="btn btn-small" data-action="rejectAll" data-kind="${kind}" ${working ? "disabled" : ""}>全て却下</button>` : "";
-  }
+  // システム英単語はログイン時には読んでいないので、管理画面で初めて読み込む
+  if (!state.systemLoaded) loadSystemWords();
 
   fillSelect($("#sys-form", root).folderId,
     state.folders.map(f => [f.id, `${f.name || "無題フォルダ"}（${folderWords(f.id).length}語）`]), "フォルダがまだありません");
@@ -255,6 +193,19 @@ function update(root) {
       </div>
       <button class="btn btn-small" data-action="delEvent" data-id="${esc(ev.id)}" data-label="${esc(ev.name || "期間限定ガチャ")}">削除</button>
     </li>`).join("") || `<li class="empty">限定ガチャは未設定です。</li>`;
+
+  const noticeDate = t => {
+    const d = t?.toDate ? t.toDate() : t ? new Date(t) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString("ja-JP") : "";
+  };
+  $("#notices", root).innerHTML = state.notices.map(n => `
+    <li>
+      <div class="grow">
+        <strong>${esc(n.title || "お知らせ")}</strong>
+        ${noticeDate(n.createdAt) ? `<div class="muted">${esc(noticeDate(n.createdAt))}</div>` : ""}
+        <div>${esc(n.body || "")}</div>
+      </div>
+    </li>`).join("") || `<li class="empty">お知らせはまだありません。</li>`;
 }
 
-export default { mount, update, reset() { tab = "words"; working = false; openFolders.clear(); } };
+export default { mount, update, reset() { tab = "system"; openFolders.clear(); } };

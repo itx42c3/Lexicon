@@ -1,27 +1,23 @@
-// マイページ：着せ替え・称号、単語とデザインの申請、アカウント設定
+// マイページ：着せ替え・称号、お知らせ、アカウント設定
 import {
   auth, signOut, updatePassword, updateEmail, verifyBeforeUpdateEmail,
   deleteUser, EmailAuthProvider, reauthenticateWithCredential
 } from "../firebase.js";
 import { state, ownedIds } from "../state.js";
 import { titleRarityOf } from "../logic.js";
-import { equip, requestWord, requestUiItem, saveNickname, deleteProfileDoc } from "../data.js";
+import { equip, saveNickname, deleteProfileDoc } from "../data.js";
 import { nameBand, titleBand, bandColors } from "../theme.js";
 import { $, $$, esc, fmt, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
 import { authErrorMessage } from "./auth.js";
 
 let tab = "dress";
-const COLOR_FIELDS = [
-  ["bg", "背景", "#fff7ed"], ["surface", "パネル", "#ffffff"], ["text", "文字", "#1e293b"],
-  ["muted", "サブ文字", "#64748b"], ["accent", "アクセント", "#ea580c"], ["border", "枠線", "#cbd5e1"]
-];
 
 function mount(root) {
   root.innerHTML = `
     <header class="hello" id="who"></header>
     <div class="segment tabs3" role="group" aria-label="マイページの内容">
       <button data-seg="tab" data-value="dress" data-action="tab">着せ替え</button>
-      <button data-seg="tab" data-value="request" data-action="tab">申請</button>
+      <button data-seg="tab" data-value="notices" data-action="tab">通知</button>
       <button data-seg="tab" data-value="account" data-action="tab">アカウント</button>
     </div>
 
@@ -32,37 +28,9 @@ function mount(root) {
       <ul class="rows" id="titles"></ul>
     </div>
 
-    <div data-tab="request">
-      <form class="panel stack" id="word-req" novalidate>
-        <h2>英単語の追加</h2>
-        <label class="field">英単語<input name="en" autocapitalize="off" spellcheck="false" placeholder="resilient"></label>
-        <label class="field">日本語訳<input name="ja" placeholder="回復力のある"></label>
-        <label class="field">出題形式
-          <select name="mode"><option value="choice">選択式向け</option><option value="spell">スペル入力向け</option></select>
-        </label>
-        <button class="btn btn-primary">単語を申請</button>
-        <p class="muted">管理者が承認すると、出題と単語帳に反映されます。</p>
-        <p class="muted" id="pending-words" hidden></p>
-      </form>
-      <form class="panel stack" id="req" novalidate>
-        <h2>テーマ・称号の追加</h2>
-        <p class="muted">承認されると、ガチャの景品に追加されます。</p>
-        <label class="field">種類<select name="type"><option value="theme">UIテーマ</option><option value="title">称号</option></select></label>
-        <label class="field">名前<input name="itemName" placeholder="夕焼けテーマ"></label>
-        <label class="field">レア度
-          <select name="rarity"><option>N</option><option selected>R</option><option>SR</option><option>SSR</option><option>UR</option></select>
-        </label>
-        <label class="field" id="req-title-row">称号の文字列<input name="titleText" placeholder="夕焼けの勇者"></label>
-        <div id="req-colors">
-          <div class="color-grid">
-            ${COLOR_FIELDS.map(([key, label, value]) => `<label>${label}<input type="color" name="c-${key}" value="${value}"></label>`).join("")}
-          </div>
-          <div class="preview" id="preview" aria-hidden="true">
-            <div class="preview-card"><strong>resilient</strong><span class="preview-muted">こんな見た目になります</span><span class="preview-btn">ボタン</span></div>
-          </div>
-        </div>
-        <button class="btn btn-primary">デザインを申請</button>
-      </form>
+    <div data-tab="notices">
+      <h2>お知らせ</h2>
+      <ul class="rows" id="notices"></ul>
     </div>
 
     <div data-tab="account">
@@ -92,8 +60,6 @@ function mount(root) {
       </section>
     </div>`;
 
-  mountWordForm(root);
-  mountRequestForm(root);
   mountAccountForms(root);
   $("#nick", root).nickname.value = state.profile.nickname || "";
 
@@ -105,72 +71,6 @@ function mount(root) {
     },
     logout: el => busy(el, () => signOut(auth), "ログアウトできませんでした"),
     delete: el => deleteAccount(el, root)
-  });
-}
-
-function mountWordForm(root) {
-  const form = $("#word-req", root);
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const en = form.en.value.trim();
-    const ja = form.ja.value.trim();
-    if (!en || !ja) return toast("英単語と日本語訳の両方を入力してください。", "error");
-    const key = en.toLowerCase();
-    if (state.words.some(w => (w.en || "").toLowerCase() === key)) return toast(`「${en}」はすでに登録されています。`, "error");
-    if (state.wordRequests.some(w => (w.en || "").toLowerCase() === key)) return toast(`「${en}」はすでに申請中です。`, "error");
-    busy($("button", form), async () => {
-      await requestWord({ en, ja, mode: form.mode.value });
-      form.en.value = form.ja.value = "";
-      form.en.focus();
-      toast(`「${en}」の追加を申請しました。`);
-    }, "申請できませんでした");
-  });
-}
-
-function mountRequestForm(root) {
-  const form = $("#req", root);
-  const preview = () => {
-    const box = $("#preview", root);
-    for (const [key] of COLOR_FIELDS) box.style.setProperty(`--p-${key}`, form[`c-${key}`].value);
-  };
-  const syncType = () => {
-    const isTitle = form.type.value === "title";
-    $("#req-title-row", root).hidden = !isTitle;
-    $("#req-colors", root).hidden = isTitle;
-    // SSR／UR は称号だけ
-    [...form.rarity.options].forEach(o => { o.disabled = !isTitle && (o.value === "SSR" || o.value === "UR"); });
-    if (form.rarity.selectedOptions[0]?.disabled) form.rarity.value = "SR";
-  };
-  form.type.addEventListener("change", syncType);
-  form.addEventListener("input", preview);
-  syncType();
-  preview();
-
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const type = form.type.value;
-    const name = form.itemName.value.trim();
-    if (!name) return toast("名前を入力してください。", "error");
-    const payload = { type, name, rarity: form.rarity.value };
-    const exists = (kind, key, value) =>
-      state.items.some(i => i.type === kind && i[key] === value) || state.uiRequests.some(r => r.type === kind && r[key] === value);
-    if (type === "title") {
-      payload.title = form.titleText.value.trim();
-      if (!payload.title) return toast("称号の文字列を入力してください。", "error");
-      if (exists("title", "title", payload.title)) return toast("その称号はすでに存在するか、申請中です。", "error");
-    } else {
-      if (exists("theme", "name", name)) return toast("そのテーマ名はすでに存在するか、申請中です。", "error");
-      const c = key => form[`c-${key}`].value;
-      payload.colors = {
-        bg: c("bg"), surface: c("surface"), surfaceAlt: c("surface"), text: c("text"),
-        muted: c("muted"), accent: c("accent"), accentText: "#ffffff", border: c("border")
-      };
-    }
-    busy($("button", form), async () => {
-      await requestUiItem(payload);
-      form.itemName.value = form.titleText.value = "";
-      toast("申請しました。承認されるとガチャに追加されます。");
-    }, "申請できませんでした");
   });
 }
 
@@ -285,9 +185,20 @@ function update(root) {
       </li>`;
   }).join("");
 
-  const pending = state.wordRequests.filter(r => r.requestedBy === state.user.uid);
-  $("#pending-words", root).hidden = !pending.length;
-  $("#pending-words", root).textContent = `承認待ちのあなたの申請：${pending.map(r => r.en).join("、")}`;
+  // お知らせ（state.notices は新しい順）。未読には印を付ける
+  const seen = new Set(p.seenNoticeIds || []);
+  const noticeDate = t => {
+    const d = t?.toDate ? t.toDate() : t ? new Date(t) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString("ja-JP") : "";
+  };
+  $("#notices", root).innerHTML = state.notices.map(n => `
+    <li>
+      <div class="grow">
+        <strong>${esc(n.title || "お知らせ")}</strong> ${seen.has(n.id) ? "" : `<span class="tag tag-hot">未読</span>`}
+        ${noticeDate(n.createdAt) ? `<div class="muted">${esc(noticeDate(n.createdAt))}</div>` : ""}
+        <div>${esc(n.body || "")}</div>
+      </div>
+    </li>`).join("") || `<li class="empty">お知らせはまだありません。</li>`;
 }
 
 export default { mount, update };
