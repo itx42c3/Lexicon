@@ -1,0 +1,408 @@
+[
+  {
+    "id": "chalkboard",
+    "title": "放課後の特訓生",
+    "rarity": "R",
+    "theme": "chalkboard",
+    "type": "theme",
+    "name": "教室の黒板テーマ"
+  },
+  {
+    "id": "cyber",
+    "type": "theme",
+    "rarity": "SR",
+    "title": "電脳ボキャブラリー",
+    "name": "サイバーネオンテーマ",
+    "theme": "cyber"
+  },
+  {
+    "id": "default",
+    "title": "見習い単語ハンター",
+    "type": "theme",
+    "theme": "default",
+    "rarity": "N",
+    "name": "スタンダード・ライト"
+  },
+  {
+    "id": "theme_69x5SncqwVUUxAzwbAlS",
+    "colors": {
+      "surface": "#ffffff",
+      "accentText": "#ffffff",
+      "border": "#6ee7b7",
+      "accent": "#10b981",
+      "muted": "#047857",
+      "text": "#022c22",
+      "bg": "#ecfdf5",
+      "surfaceAlt": "#ffffff"
+    },
+    "type": "theme",
+    "theme": "theme_69x5SncqwVUUxAzwbAlS",
+    "name": "翡翠テーマ",
+    "rarity": "R"
+  },
+  {
+    "id": "theme_6iVMzw4WEIqsEPSsysYY",
+    "rarity": "R",
+    "colors": {
+      "accent": "#2563eb",
+      "surfaceAlt": "#ffffff",
+      "muted": "#1d4ed8",
+      "border": "#93c5fd",
+      "accentText": "#ffffff",
+      "text": "#172554",
+      "bg": "#eff6ff",
+      "surface": "#ffffff"
+    },
+    "name": "藍染テーマ",
+    "theme": "theme_6iVMzw4WEIqsEPSsysYY",
+    "type": "theme"
+  },
+  {
+    "id": "theme_cjpcPjZmkFdXjsDwFRCg",
+    "type": "theme",
+    "rarity": "R",
+    "colors": {
+      "border": "#fcd34d",
+      "bg": "#fffbeb",
+      "accentText": "#ffffff",
+      "muted": "#b45309",
+      "surfaceAlt": "#ffffff",
+      "text": "#451a03",
+      "accent": "#f59e0b",
+      "surface": "#ffffff"
+    },
+    "name": "琥珀テーマ",
+    "theme": "theme_cjpcPjZmkFdXjsDwFRCg"
+  },
+  {
+    "id": "theme_Fxn44J9mZJbk6CTNn5or",
+    "type": "theme",
+    "name": "炭テーマ",
+    "rarity": "SR",
+    "theme": "theme_Fxn44J9mZJbk6CTNn5or",
+    "colors": {
+      "text": "#f9fafb",
+      "surfaceAlt": "#1f2937",
+      "border": "#374151",
+      "muted": "#9ca3af",
+      "bg": "#111827",
+      "surface": "#1f2937",
+      "accent": "#6b7280",
+      "accentText": "#ffffff"
+    }
+  },
+  {
+    "id": "theme_HQlJFe3MknDBTRt5aego",
+    "rarity": "SR",
+    "theme": "theme_HQlJFe3MknDBTRt5aego",
+    "name": "群青テーマ",
+    "type": "theme",
+    "colors": {
+      "text": "#eff6ff",
+      "muted": "#93c5fd",
+      "surfaceAlt": "#1e3a8a",
+      "accent": "#3b82f6",
+      "accentText": "#ffffff",
+      "border": "#1d4ed8",
+      "surface": "#1e3a8a",
+      "bg": "#172554"
+    }
+  },
+  {
+    "id": "theme_m1cxrUb4kBC3XdikCEHA",
+    "name": "水墨テーマ",
+    "type": "theme",
+    "theme": "theme_m1cxrUb4kBC3XdikCEHA",
+    "colors": {
+      "text": "#111827",
+      "surfaceAlt": "#ffffff",
+      "surface": "#ffffff",
+      "border": "#d1d5db",
+      "muted": "#4b5563",
+      "bg": "#f9fafb",
+      "accent": "#374151",
+      "accentText": "#ffffff"
+    },
+    "rarity": "N"
+  },
+  {
+    "id": "theme_qZnUotQF7juVTSgY9M51",
+    "name": "真珠テーマ",
+    "type": "theme",
+    "rarity": "N",
+    "colors": {
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffffff",
+      "border": "#e7e5e4",
+      "text": "#292524",
+      "bg": "#fdfdfd",
+      "muted": "#78716c",
+      "accent": "#a8a29e",
+      "accentText": "#ffffff"
+    },
+    "theme": "theme_qZnUotQF7juVTSgY9M51"
+  },
+  {
+    "id": "theme_wEsBvHYP1JkfbZyhIX20",
+    "name": "若竹テーマ",
+    "rarity": "N",
+    "colors": {
+      "surface": "#ffffff",
+      "text": "#052e16",
+      "bg": "#f0fdf4",
+      "accentText": "#ffffff",
+      "border": "#bbf7d0",
+      "muted": "#15803d",
+      "surfaceAlt": "#ffffff",
+      "accent": "#22c55e"
+    },
+    "type": "theme",
+    "theme": "theme_wEsBvHYP1JkfbZyhIX20"
+  },
+  {
+    "id": "theme_x4FPCtqFnMR7IzAItDYW",
+    "type": "theme",
+    "name": "葡萄テーマ",
+    "rarity": "R",
+    "theme": "theme_x4FPCtqFnMR7IzAItDYW",
+    "colors": {
+      "bg": "#faf5ff",
+      "accentText": "#ffffff",
+      "accent": "#9333ea",
+      "surface": "#ffffff",
+      "text": "#3b0764",
+      "muted": "#7e22ce",
+      "border": "#c4b5fd",
+      "surfaceAlt": "#ffffff"
+    }
+  },
+  {
+    "id": "theme_zDds4zqvvOAKy3L8Km72",
+    "name": "金木犀テーマ",
+    "rarity": "R",
+    "colors": {
+      "accentText": "#ffffff",
+      "surface": "#ffffff",
+      "text": "#431407",
+      "border": "#fdba74",
+      "muted": "#c2410c",
+      "bg": "#fff7ed",
+      "accent": "#f97316",
+      "surfaceAlt": "#ffffff"
+    },
+    "type": "theme",
+    "theme": "theme_zDds4zqvvOAKy3L8Km72"
+  },
+  {
+    "id": "title_1dmdHPqMz3g8H720ESSd",
+    "rarity": "SR",
+    "name": "言葉の錬金術師",
+    "title": "言葉の錬金術師",
+    "type": "title"
+  },
+  {
+    "id": "title_5OPeJLdr1rcwIazHBPH4",
+    "rarity": "N",
+    "name": "語彙の収集家",
+    "type": "title",
+    "title": "語彙の収集家"
+  },
+  {
+    "id": "title_8kGP0oDFBaLnV6oe6BSx",
+    "type": "title",
+    "rarity": "R",
+    "title": "翡翠の狩人",
+    "name": "翡翠の狩人"
+  },
+  {
+    "id": "title_8lfD9hMvqnkyK9ELGW1R",
+    "type": "title",
+    "title": "真珠の守り人",
+    "name": "真珠の守り人",
+    "rarity": "N"
+  },
+  {
+    "id": "title_8SpH4vB50diZgLRGaSvv",
+    "name": "森の守り人",
+    "rarity": "R",
+    "title": "森の守り人",
+    "type": "title"
+  },
+  {
+    "id": "title_9vVs4Pj4wEXmr7w9dAqZ",
+    "name": "群青の旅人",
+    "rarity": "SR",
+    "title": "群青の旅人",
+    "type": "title"
+  },
+  {
+    "id": "title_EymhzazvKDOH7XhJw4hK",
+    "name": "星屑コレクター",
+    "title": "星屑コレクター",
+    "rarity": "SR",
+    "type": "title"
+  },
+  {
+    "id": "title_FIaCjtpjUuB0XcSiLkQQ",
+    "type": "title",
+    "title": "砂漠の放浪者",
+    "name": "砂漠の放浪者",
+    "rarity": "R"
+  },
+  {
+    "id": "title_FRvEjqSejgQ6vsjtPsad",
+    "title": "珈琲マイスター",
+    "type": "title",
+    "rarity": "R",
+    "name": "珈琲マイスター"
+  },
+  {
+    "id": "title_hXYcwGtWXy0jiDVZkUT2",
+    "title": "レモンの騎士",
+    "type": "title",
+    "rarity": "N",
+    "name": "レモンの騎士"
+  },
+  {
+    "id": "title_jg1ln3viGr7xLQjS8In0",
+    "type": "title",
+    "rarity": "SR",
+    "title": "単語王",
+    "name": "単語王"
+  },
+  {
+    "id": "title_lfK2qT6SaJfemjsmeaZL",
+    "name": "朝日の挑戦者",
+    "rarity": "N",
+    "type": "title",
+    "title": "朝日の挑戦者"
+  },
+  {
+    "id": "title_LxLOCXIfhdnKwdWOQPKv",
+    "rarity": "SR",
+    "name": "スペルの魔術師",
+    "title": "スペルの魔術師",
+    "type": "title"
+  },
+  {
+    "id": "title_master",
+    "type": "title",
+    "rarity": "SR",
+    "title": "単語の達人",
+    "name": "称号：単語の達人",
+    "theme": null
+  },
+  {
+    "id": "title_mxMtVEOvuaaFa8HDswrX",
+    "rarity": "N",
+    "name": "藍の書記官",
+    "title": "藍の書記官",
+    "type": "title"
+  },
+  {
+    "id": "title_N1C4XhPQ9rMeVFUZbZv1",
+    "title": "琥珀の吟遊詩人",
+    "rarity": "R",
+    "type": "title",
+    "name": "琥珀の吟遊詩人"
+  },
+  {
+    "id": "title_OdMAcILvpzZASIKiJrBk",
+    "name": "夕焼けの勇者",
+    "type": "title",
+    "rarity": "R",
+    "title": "夕焼けの勇者"
+  },
+  {
+    "id": "title_oSTezBXXRf6egCdpscAh",
+    "name": "スペルの求道者",
+    "rarity": "SR",
+    "title": "スペルの求道者",
+    "type": "title"
+  },
+  {
+    "id": "title_q5ZUPBGRAsS4ZUTDVHNn",
+    "name": "深海の探検家",
+    "rarity": "SR",
+    "type": "title",
+    "title": "深海の探検家"
+  },
+  {
+    "id": "title_R9iCIMNLM3DajzOxAgJY",
+    "name": "辞書の番人",
+    "rarity": "R",
+    "type": "title",
+    "title": "辞書の番人"
+  },
+  {
+    "id": "title_sbkgaeDFF4fa3zJ3Cxay",
+    "name": "真夜中の読書家",
+    "type": "title",
+    "rarity": "R",
+    "title": "真夜中の読書家"
+  },
+  {
+    "id": "title_SKraUnBNk8EjYKNKDcEK",
+    "name": "夜更かしの学者",
+    "title": "夜更かしの学者",
+    "rarity": "R",
+    "type": "title"
+  },
+  {
+    "id": "title_sSg8X3ot0VHNWNFskN3Q",
+    "type": "title",
+    "title": "虹を追う者",
+    "name": "虹を追う者",
+    "rarity": "R"
+  },
+  {
+    "id": "title_SyY2MAdZtCbQyQ5H0S0l",
+    "rarity": "R",
+    "type": "title",
+    "title": "ラベンダーの詩人",
+    "name": "ラベンダーの詩人"
+  },
+  {
+    "id": "title_UOi9pHhjbwrwKA3sJRAe",
+    "name": "雪原の旅人",
+    "title": "雪原の旅人",
+    "type": "title",
+    "rarity": "N"
+  },
+  {
+    "id": "title_VxIrqA0ai2JMb2QymQdE",
+    "type": "title",
+    "rarity": "R",
+    "title": "桜舞う剣士",
+    "name": "桜舞う剣士"
+  },
+  {
+    "id": "title_XdlCoxLkcau3W1vO4M9b",
+    "type": "title",
+    "rarity": "SR",
+    "title": "氷河の観測者",
+    "name": "氷河の観測者"
+  },
+  {
+    "id": "title_ZWB3jiDo52bxdbnJQVpI",
+    "rarity": "SR",
+    "name": "星読みの賢者",
+    "type": "title",
+    "title": "星読みの賢者"
+  },
+  {
+    "id": "title_zWo0CcZOSxhjzryzhHYS",
+    "type": "title",
+    "title": "紅葉の狩人",
+    "rarity": "R",
+    "name": "紅葉の狩人"
+  },
+  {
+    "id": "washi",
+    "type": "theme",
+    "theme": "washi",
+    "name": "京和紙テーマ",
+    "title": "文豪の書斎",
+    "rarity": "R"
+  }
+]
