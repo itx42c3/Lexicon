@@ -56,6 +56,32 @@ export function confirmDialog({ title, body = "", ok = "OK", cancel = "キャン
   });
 }
 
+// お知らせダイアログ（新しい順に並べて表示）。閉じたら解決する
+export function noticeDialog(notices) {
+  return new Promise(resolve => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "sheet";
+    const date = t => {
+      const d = t?.toDate ? t.toDate() : t ? new Date(t) : null;
+      return d && !Number.isNaN(d.getTime()) ? d.toLocaleString("ja-JP") : "";
+    };
+    dialog.innerHTML = `
+      <form method="dialog">
+        <h2>お知らせ</h2>
+        ${notices.map(n => `
+          <h3>${esc(n.title || "お知らせ")}</h3>
+          ${date(n.createdAt) ? `<p class="muted">${esc(date(n.createdAt))}</p>` : ""}
+          <p>${esc(n.body || "")}</p>`).join("")}
+        <div class="sheet-actions">
+          <button class="btn btn-primary" value="ok" autofocus>閉じる</button>
+        </div>
+      </form>`;
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(); });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 // 処理中はボタンを押せなくして二重実行を防ぐ。失敗はまとめて通知する
 export async function busy(button, task, failMessage = "処理に失敗しました") {
   if (button?.dataset.busy) return false;

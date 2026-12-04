@@ -116,6 +116,28 @@ export function applyClaim(profile, scope, id, now = new Date()) {
   };
 }
 
+// メンテナンス補充用：その日のデイリーをすべて完了・受取済みにし、全ミッション分の報酬を返す。
+// すでに受取済みのミッションも報酬はもう一度付与する（＝合計は常に全ミッション分）。
+// counters は各 stat の目標値まで引き上げる（すでに超えている分はそのまま）。
+export function applyDailyCompensation(profile, now = new Date()) {
+  const { missions } = currentProgress(profile, now);
+  let tickets = 0, score = 0;
+  for (const m of MISSIONS.daily) {
+    missions.daily[m.stat] = Math.max(missions.daily[m.stat], m.goal);
+    if (!missions.dailyClaimed.includes(m.id)) missions.dailyClaimed.push(m.id);
+    tickets += m.reward.tickets || 0;
+    score += m.reward.score || 0;
+  }
+  return {
+    reward: { tickets, score },
+    patch: {
+      missions,
+      tickets: count(profile.tickets) + tickets,
+      score: count(profile.score) + score
+    }
+  };
+}
+
 // 1回のプレイ結果をミッションとマップに反映する
 export function applyPlay(profile, { mode, correct, total, seconds }, items, now = new Date(), random = Math.random) {
   const { missions, map } = currentProgress(profile, now);

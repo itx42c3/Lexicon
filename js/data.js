@@ -6,7 +6,7 @@ import {
 import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
 import { state, emit, ownedIds, folderWords } from "./state.js";
 import { DEFAULT_TITLE } from "./logic.js";
-import { applyPlay, applyClaim } from "./rewards.js";
+import { applyPlay, applyClaim, applyDailyCompensation } from "./rewards.js";
 
 const userRef = () => doc(db, "users", state.user.uid);
 const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -59,21 +59,46 @@ async function loadStaticWords() {
 }
 export async function loadMaster() {
   const uid = state.user?.uid;
-  const [staticWords, remoteItems, wordRequests, uiRequests] =
-    await Promise.all([loadStaticWords(), ...["uiItems", "wordRequests", "uiItemRequests"].map(readAll)]);
+  const [staticWords, remoteItems] =
+    await Promise.all([loadStaticWords(), readAll("uiItems")]);
   // 直置きが使えない場合のみ従来どおり Firestore から読む
   const words = staticWords ?? await readAll("words");
   // コレクション未作成／ルール未反映でも本体は止めない
   const events = await readAll("gachaEvents").catch(() => []);
-  const [folders, systemWords] = await Promise.all([readAll("systemFolders"), readAll("systemWords")]).catch(() => [[], []]);
+  const notices = (await readAll("notices").catch(() => []))
+    .sort((a, b) => noticeTime(b) - noticeTime(a)); // 新しい順
   if (state.user?.uid !== uid) return;
 
   // ui-items.js の定義が土台。Firestore の同じ id は上書き、追加分はマージ
   const byId = new Map(UI_ITEMS.map(i => [i.id, { ...i }]));
   for (const item of remoteItems) byId.set(item.id, { ...(byId.get(item.id) || {}), ...item });
 
-  Object.assign(state, { words, wordRequests, uiRequests, events, folders, systemWords, items: [...byId.values()], master: "ready" });
+  // 申請受付は終了したため wordRequests / uiItemRequests は読まない（state の初期値 [] のまま）。
+  // システム英単語（systemFolders / systemWords）もここでは読まず、loadSystemWords() で遅延読み込みする。
+  Object.assign(state, { words, events, notices, items: [...byId.values()], master: "ready" });
   emit();
+}
+
+/* ---------- システム英単語（遅延読み込み） ---------- */
+
+// ログイン時やホーム表示では読まず、システム英単語の問題を開始するとき（と管理画面を開いたとき）に初めて読む。
+// 一度読んだら再読込しない（管理操作の後は force で読み直す）。
+export async function loadSystemWords(force = false) {
+  if (state.systemLoaded && !force) return;
+  state.systemLoaded = true; // 先に立てて二重読みを防ぐ
+  const [folders, systemWords] = await Promise.all([readAll("systemFolders"), readAll("systemWords")]).catch(() => [[], []]);
+  if (!state.user) return; // 読み込み中にログアウトした
+  Object.assign(state, { folders, systemWords });
+  emit();
+}
+
+// お知らせの投稿日時（Timestamp でも文字列でもミリ秒にそろえる）
+function noticeTime(notice) {
+  const t = notice?.createdAt;
+  if (!t) return 0;
+  if (typeof t.toMillis === "function") return t.toMillis();
+  const ms = new Date(t).getTime();
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 export async function loadRanking() {
@@ -148,6 +173,24 @@ export const recordPlay = async play => (await updateProgress(data => applyPlay(
 
 // 受け取れなかった（受け取り済み・期間が変わった）ときは null
 export const claimMission = async (scope, id) => (await updateProgress(data => applyClaim(data, scope, id)))?.reward ?? null;
+
+/* ---------- メンテナンス補充（2026-12-04、1回限り） ---------- */
+
+// 補充IDはユーザーの compensations 配列に記録し、二重付与を防ぐ
+export const COMPENSATION_ID = "comp-2026-12-04";
+const COMPENSATION_TICKETS = 5; // ガチャチケット配布分（ミッション報酬とは別）
+
+// まだ補充を受けていなければ、チケット+5 と今日のデイリー全完了＋全報酬を一括で付与する。
+// 適用したら outcome、適用済みなら null を返す。
+export const applyCompensation = () => updateProgress(data => {
+  if ((data.compensations || []).includes(COMPENSATION_ID)) return null;
+  const daily = applyDailyCompensation(data);
+  daily.patch.tickets += COMPENSATION_TICKETS;
+  return {
+    reward: { tickets: daily.reward.tickets + COMPENSATION_TICKETS, score: daily.reward.score },
+    patch: { ...daily.patch, compensations: [...(data.compensations || []), COMPENSATION_ID] }
+  };
+});
 
 /* ---------- 装備・ガチャ ---------- */
 
@@ -250,22 +293,22 @@ export const rejectUiItem = req => deleteDoc(doc(db, "uiItemRequests", req.id));
 
 export async function createFolder(name) {
   await addDoc(collection(db, "systemFolders"), { name, createdBy: state.user.uid, createdAt: serverTimestamp() });
-  await loadMaster();
+  await loadSystemWords(true);
 }
 export async function addSystemWord({ folderId, en, ja, mode }) {
   await addDoc(collection(db, "systemWords"), { folderId, en, ja, mode, createdBy: state.user.uid, createdAt: serverTimestamp() });
-  await loadMaster();
+  await loadSystemWords(true);
 }
 export async function deleteSystemWord(id) {
   await deleteDoc(doc(db, "systemWords", id));
-  await loadMaster();
+  await loadSystemWords(true);
 }
 export async function deleteFolder(folderId) {
   const batch = writeBatch(db);
   folderWords(folderId).forEach(w => batch.delete(doc(db, "systemWords", w.id)));
   batch.delete(doc(db, "systemFolders", folderId));
   await batch.commit();
-  await loadMaster();
+  await loadSystemWords(true);
 }
 export async function saveEvent({ name, start, end, specialThemeId }) {
   await addDoc(collection(db, "gachaEvents"), {
@@ -280,4 +323,25 @@ export async function saveEvent({ name, start, end, specialThemeId }) {
 export async function deleteEvent(id) {
   await deleteDoc(doc(db, "gachaEvents", id));
   await loadMaster();
+}
+
+/* ---------- お知らせ ---------- */
+
+export async function postNotice({ title, body }) {
+  await addDoc(collection(db, "notices"), { title, body, createdAt: serverTimestamp() });
+  await loadMaster();
+}
+
+// まだ見ていないお知らせ（state.notices は新しい順）
+export const unseenNotices = () => {
+  const seen = new Set(state.profile?.seenNoticeIds || []);
+  return state.notices.filter(n => !seen.has(n.id));
+};
+
+// ダイアログを閉じたら既読にする
+export async function markNoticesSeen(ids) {
+  if (!ids.length) return;
+  const seen = [...new Set([...(state.profile?.seenNoticeIds || []), ...ids])];
+  state.profile.seenNoticeIds = seen;
+  await updateDoc(userRef(), { seenNoticeIds: arrayUnion(...ids) });
 }

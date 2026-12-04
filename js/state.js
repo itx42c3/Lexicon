@@ -12,7 +12,9 @@ export const state = {
   items: [],           // ui-items.js と Firestore uiItems をマージしたもの
   events: [],
   folders: [],
-  systemWords: []
+  systemWords: [],
+  systemLoaded: false, // システム英単語を読み込み済みか（遅延読み込み用）
+  notices: []          // お知らせ（新しい順）
 };
 
 const listeners = new Set();
