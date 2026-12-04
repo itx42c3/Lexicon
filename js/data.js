@@ -43,10 +43,26 @@ export async function ensureProfile(user, nickname = "") {
   emit();
 }
 
+// 単語データはリポジトリ直置き（data/words.json）が正。
+// 取得できない／空のときだけ Firestore の words を読む（移行期のフォールバック）。
+async function loadStaticWords() {
+  try {
+    const res = await fetch(new URL("../data/words.json", import.meta.url), { cache: "no-cache" });
+    if (!res.ok) return null;
+    const list = await res.json();
+    if (!Array.isArray(list)) return null;
+    const valid = list.filter(w => w && w.en && w.ja);
+    return valid.length ? valid : null;
+  } catch {
+    return null;
+  }
+}
 export async function loadMaster() {
   const uid = state.user?.uid;
-  const [words, remoteItems, wordRequests, uiRequests] =
-    await Promise.all(["words", "uiItems", "wordRequests", "uiItemRequests"].map(readAll));
+  const [staticWords, remoteItems, wordRequests, uiRequests] =
+    await Promise.all([loadStaticWords(), ...["uiItems", "wordRequests", "uiItemRequests"].map(readAll)]);
+  // 直置きが使えない場合のみ従来どおり Firestore から読む
+  const words = staticWords ?? await readAll("words");
   // コレクション未作成／ルール未反映でも本体は止めない
   const events = await readAll("gachaEvents").catch(() => []);
   const [folders, systemWords] = await Promise.all([readAll("systemFolders"), readAll("systemWords")]).catch(() => [[], []]);
