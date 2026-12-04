@@ -52,5 +52,10 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if isAdmin();
     }
+    match /notices/{docId} {
+      // お知らせ。閲覧はログイン中ユーザー全員、投稿・変更・削除は管理者のみ。
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
   }
 }
