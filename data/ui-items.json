@@ -410,7 +410,7 @@
     "type": "theme",
     "theme": "sakura",
     "name": "桜テーマ（限定）",
-    "rarity": "SR",
+    "rarity": "UR",
     "limitedOnly": true,
     "special": true,
     "colors": {
@@ -429,7 +429,7 @@
     "type": "theme",
     "theme": "deep-sea",
     "name": "深海テーマ（限定）",
-    "rarity": "SR",
+    "rarity": "UR",
     "limitedOnly": true,
     "special": true,
     "colors": {
@@ -448,7 +448,7 @@
     "type": "theme",
     "theme": "momiji",
     "name": "紅葉テーマ（限定）",
-    "rarity": "SR",
+    "rarity": "UR",
     "limitedOnly": true,
     "special": true,
     "colors": {
@@ -467,7 +467,7 @@
     "type": "theme",
     "theme": "snowfield",
     "name": "雪原テーマ（限定）",
-    "rarity": "SR",
+    "rarity": "UR",
     "limitedOnly": true,
     "special": true,
     "colors": {
@@ -486,7 +486,7 @@
     "type": "theme",
     "theme": "stardust",
     "name": "星屑テーマ（限定）",
-    "rarity": "SR",
+    "rarity": "UR",
     "limitedOnly": true,
     "special": true,
     "colors": {
