@@ -404,5 +404,100 @@
     "name": "京和紙テーマ",
     "title": "文豪の書斎",
     "rarity": "R"
+  },
+  {
+    "id": "theme_sakura",
+    "type": "theme",
+    "theme": "sakura",
+    "name": "桜テーマ（限定）",
+    "rarity": "SR",
+    "limitedOnly": true,
+    "special": true,
+    "colors": {
+      "bg": "#fdf2f8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fce7f3",
+      "text": "#500724",
+      "muted": "#9d174d",
+      "accent": "#ec4899",
+      "accentText": "#ffffff",
+      "border": "#f9a8d4"
+    }
+  },
+  {
+    "id": "theme_deepsea",
+    "type": "theme",
+    "theme": "deep-sea",
+    "name": "深海テーマ（限定）",
+    "rarity": "SR",
+    "limitedOnly": true,
+    "special": true,
+    "colors": {
+      "bg": "#020617",
+      "surface": "#0b1e3a",
+      "surfaceAlt": "#123058",
+      "text": "#e0f2fe",
+      "muted": "#93c5fd",
+      "accent": "#0ea5e9",
+      "accentText": "#082f49",
+      "border": "#155e75"
+    }
+  },
+  {
+    "id": "theme_momiji",
+    "type": "theme",
+    "theme": "momiji",
+    "name": "紅葉テーマ（限定）",
+    "rarity": "SR",
+    "limitedOnly": true,
+    "special": true,
+    "colors": {
+      "bg": "#fff7ed",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffedd5",
+      "text": "#431407",
+      "muted": "#9a3412",
+      "accent": "#dc2626",
+      "accentText": "#ffffff",
+      "border": "#fdba74"
+    }
+  },
+  {
+    "id": "theme_snowfield",
+    "type": "theme",
+    "theme": "snowfield",
+    "name": "雪原テーマ（限定）",
+    "rarity": "SR",
+    "limitedOnly": true,
+    "special": true,
+    "colors": {
+      "bg": "#f0f9ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e0f2fe",
+      "text": "#082f49",
+      "muted": "#0369a1",
+      "accent": "#38bdf8",
+      "accentText": "#082f49",
+      "border": "#bae6fd"
+    }
+  },
+  {
+    "id": "theme_stardust",
+    "type": "theme",
+    "theme": "stardust",
+    "name": "星屑テーマ（限定）",
+    "rarity": "SR",
+    "limitedOnly": true,
+    "special": true,
+    "colors": {
+      "bg": "#130826",
+      "surface": "#1d1440",
+      "surfaceAlt": "#2a1b52",
+      "text": "#f5f3ff",
+      "muted": "#c4b5fd",
+      "accent": "#fbbf24",
+      "accentText": "#1e1b4b",
+      "border": "#4c1d95"
+    }
   }
 ]
