@@ -140,11 +140,15 @@ export function applyDailyCompensation(profile, now = new Date()) {
 
 /* ---------- 管理者からの補充配布（全員向け） ---------- */
 
-// 配布1件をプロフィールへ適用する。grant = { kind: "daily"|"weekly"|"monthly"|"tickets", amount }
-// - tickets: amount 枚をそのまま配る
-// - daily/weekly: 未受取のミッションはカウンタを amount 進め、目標に届いたら受取済みにして報酬を配る。
+// 配布1件をプロフィールへ適用する。grant = { date: "YYYY-MM-DD", kind: "daily"|"weekly"|"monthly"|"tickets", amount }
+// 対象期間は date で固定：daily=その日、weekly=その日を含む週、monthly=その月。
+// - tickets: 日付に関係なく amount 枚をそのまま配る
+// - 対象期間が今の期間のとき: 未受取のミッションはカウンタを amount 進め、目標に届いたら受取済みにして報酬を配る。
 //   すでに受取済みのミッションは、amount に関係なく報酬をもう一度分そのまま配る。
-// - monthly（マップ）: amount マス進め、通過したマスの報酬を配る。ゴール済みの人はゴール報酬をもう一度分。
+//   monthly（マップ）は amount マス進め、通過したマスの報酬を配る。ゴール済みの人はゴール報酬をもう一度分。
+// - 対象期間が過ぎているとき: 進める先がないので報酬だけを直接配る
+//   （daily/weekly は全ミッション分、monthly は先頭から amount マス分のマス報酬）。
+// - 対象期間がまだ先のとき: null を返し、期間が来るまで配らない。
 export function applyGrant(profile, grant, items = [], now = new Date(), random = Math.random) {
   const amount = Math.max(0, Math.floor(count(grant?.amount)));
   if (!grant || !["daily", "weekly", "monthly", "tickets"].includes(grant.kind)) return null;
@@ -152,6 +156,48 @@ export function applyGrant(profile, grant, items = [], now = new Date(), random 
   if (grant.kind === "tickets") {
     if (!amount) return null;
     return { reward: { tickets: amount, score: 0 }, patch: { tickets: count(profile.tickets) + amount } };
+  }
+
+  // date（JST の日付文字列）から対象期間のキーを出す。正午で読んで日付のずれを防ぐ
+  const targetDate = grant.date ? new Date(`${grant.date}T12:00:00+09:00`) : now;
+  if (Number.isNaN(targetDate.getTime())) return null;
+  const target = periodKeys(targetDate);
+  const current = periodKeys(now);
+  const periodOf = kind => (kind === "daily" ? "day" : kind === "weekly" ? "week" : "month");
+  const cmp = String(target[periodOf(grant.kind)]).localeCompare(String(current[periodOf(grant.kind)]));
+  if (cmp > 0) return null; // まだ先の期間
+
+  if (cmp < 0) {
+    // 過ぎた期間：報酬だけ直接配る
+    let tickets = 0, score = 0, itemId = null;
+    const owned = [...(profile.ownedItems || [])];
+    if (grant.kind === "monthly") {
+      const to = Math.min(MAP_SIZE, amount);
+      for (let n = 1; n <= to; n++) {
+        const r = squareReward(n);
+        if (r) { tickets += r.tickets || 0; score += r.score || 0; }
+      }
+      if (to === MAP_SIZE) {
+        const pool = normalPool(items).filter(i => !owned.includes(i.id));
+        const item = pool.length ? pool[Math.floor(random() * pool.length)] : null;
+        if (item) { owned.push(item.id); itemId = item.id; }
+        tickets += GOAL_TICKETS;
+        score += item ? 0 : GOAL_FALLBACK_SCORE;
+      }
+      return {
+        reward: { tickets, score },
+        patch: { ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score },
+        itemId
+      };
+    }
+    for (const m of MISSIONS[grant.kind]) {
+      tickets += m.reward.tickets || 0;
+      score += m.reward.score || 0;
+    }
+    return {
+      reward: { tickets, score },
+      patch: { tickets: count(profile.tickets) + tickets, score: count(profile.score) + score }
+    };
   }
 
   const { missions, map } = currentProgress(profile, now);
