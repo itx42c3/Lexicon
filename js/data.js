@@ -6,7 +6,7 @@ import {
 import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
 import { state, emit, ownedIds, folderWords } from "./state.js";
 import { DEFAULT_TITLE } from "./logic.js";
-import { applyPlay, applyClaim, applyDailyCompensation } from "./rewards.js";
+import { applyPlay, applyClaim, applyDailyCompensation, applyGrant } from "./rewards.js";
 
 const userRef = () => doc(db, "users", state.user.uid);
 const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -80,6 +80,8 @@ export async function loadMaster() {
   const remoteItems = staticItems ?? await readAll("uiItems");
   // コレクション未作成／ルール未反映でも本体は止めない
   const events = await readAll("gachaEvents").catch(() => []);
+  const grants = (await readAll("compensations").catch(() => []))
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || noticeTime(a.createdAt) - noticeTime(b.createdAt));
   const notices = (await readAll("notices").catch(() => []))
     .sort((a, b) => noticeTime(b) - noticeTime(a)); // 新しい順
   if (state.user?.uid !== uid) return;
@@ -90,7 +92,7 @@ export async function loadMaster() {
 
   // 申請受付は終了したため wordRequests / uiItemRequests は読まない（state の初期値 [] のまま）。
   // システム英単語（systemFolders / systemWords）もここでは読まず、loadSystemWords() で遅延読み込みする。
-  Object.assign(state, { words, events, notices, items: [...byId.values()], master: "ready" });
+  Object.assign(state, { words, events, notices, grants, items: [...byId.values()], master: "ready" });
   emit();
 }
 
@@ -206,6 +208,42 @@ export const applyCompensation = () => updateProgress(data => {
     patch: { ...daily.patch, compensations: [...(data.compensations || []), COMPENSATION_ID] }
   };
 });
+
+/* ---------- 管理者からの補充配布（全員向け、複数同時可） ---------- */
+
+// 未受取の配布をすべて適用し、合計報酬 { tickets, score, itemIds } を返す（なければ null）
+export async function applyGrants() {
+  const pending = (state.grants || []).filter(g => !(state.profile?.compensations || []).includes(g.id));
+  if (!pending.length) return null;
+  const total = { tickets: 0, score: 0, itemIds: [] };
+  for (const grant of pending) {
+    const outcome = await updateProgress(data => {
+      if ((data.compensations || []).includes(grant.id)) return null;
+      const r = applyGrant(data, grant, state.items);
+      if (!r) return null;
+      return {
+        reward: r.reward,
+        itemId: r.itemId || null,
+        patch: { ...r.patch, compensations: [...(data.compensations || []), grant.id] }
+      };
+    });
+    if (outcome) {
+      total.tickets += outcome.reward?.tickets || 0;
+      total.score += outcome.reward?.score || 0;
+      if (outcome.itemId) total.itemIds.push(outcome.itemId);
+    }
+  }
+  return (total.tickets || total.score || total.itemIds.length) ? total : { ...total, empty: true };
+}
+
+export async function createGrant({ date, kind, amount }) {
+  await addDoc(collection(db, "compensations"), { date, kind, amount, createdAt: serverTimestamp() });
+  await loadMaster();
+}
+export async function deleteGrant(id) {
+  await deleteDoc(doc(db, "compensations", id));
+  await loadMaster();
+}
 
 /* ---------- 装備・ガチャ ---------- */
 

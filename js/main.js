@@ -1,7 +1,7 @@
 // 起動、画面の切り替え（#/home などのURL）、ログイン状態の監視
 import { auth, onAuthStateChanged } from "./firebase.js";
 import { state, subscribe, emit, isAdmin } from "./state.js";
-import { ensureProfile, loadMaster, grantMilestones, applyCompensation, unseenNotices, markNoticesSeen } from "./data.js";
+import { ensureProfile, loadMaster, grantMilestones, applyCompensation, applyGrants, unseenNotices, markNoticesSeen } from "./data.js";
 import { applyTheme, resetTheme } from "./theme.js";
 import { $, $$, icon, fmt, toast, confirmDialog, noticeDialog } from "./ui.js";
 import authView, { takePendingNickname } from "./views/auth.js";
@@ -139,7 +139,7 @@ onAuthStateChanged(auth, async user => {
   if (!user) {
     endSession();
     endDraw();
-    Object.assign(state, { profile: null, master: "loading", words: [], wordRequests: [], uiRequests: [], items: [], events: [], folders: [], systemWords: [], systemLoaded: false, notices: [] });
+    Object.assign(state, { profile: null, master: "loading", words: [], wordRequests: [], uiRequests: [], items: [], events: [], folders: [], systemWords: [], systemLoaded: false, notices: [], grants: [] });
     resetTheme();
     gachaView.reset();
     adminView.reset();
@@ -156,6 +156,16 @@ onAuthStateChanged(auth, async user => {
     if (granted.length) toast(`称号を獲得しました：${granted.map(i => i.title).join("、")}`);
     // メンテナンス補充（1回限り）。失敗してもログインは続ける
     await applyCompensation().catch(() => null);
+    // 管理者からの補充配布（未受取分をまとめて適用）
+    const grantTotal = await applyGrants().catch(() => null);
+    if (grantTotal && !grantTotal.empty) {
+      const parts = [
+        grantTotal.tickets ? `チケット${grantTotal.tickets}枚` : "",
+        grantTotal.score ? `${grantTotal.score}pt` : "",
+        ...grantTotal.itemIds.map(id => state.items.find(i => i.id === id)?.name || "").filter(Boolean)
+      ].filter(Boolean);
+      if (parts.length) toast(`配布を受け取りました：${parts.join("、")}`);
+    }
     // 未読のお知らせがあればダイアログで表示し、閉じたら既読にする
     const unseen = unseenNotices();
     if (unseen.length) {

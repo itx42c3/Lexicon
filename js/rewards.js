@@ -138,6 +138,78 @@ export function applyDailyCompensation(profile, now = new Date()) {
   };
 }
 
+/* ---------- 管理者からの補充配布（全員向け） ---------- */
+
+// 配布1件をプロフィールへ適用する。grant = { kind: "daily"|"weekly"|"monthly"|"tickets", amount }
+// - tickets: amount 枚をそのまま配る
+// - daily/weekly: 未受取のミッションはカウンタを amount 進め、目標に届いたら受取済みにして報酬を配る。
+//   すでに受取済みのミッションは、amount に関係なく報酬をもう一度分そのまま配る。
+// - monthly（マップ）: amount マス進め、通過したマスの報酬を配る。ゴール済みの人はゴール報酬をもう一度分。
+export function applyGrant(profile, grant, items = [], now = new Date(), random = Math.random) {
+  const amount = Math.max(0, Math.floor(count(grant?.amount)));
+  if (!grant || !["daily", "weekly", "monthly", "tickets"].includes(grant.kind)) return null;
+
+  if (grant.kind === "tickets") {
+    if (!amount) return null;
+    return { reward: { tickets: amount, score: 0 }, patch: { tickets: count(profile.tickets) + amount } };
+  }
+
+  const { missions, map } = currentProgress(profile, now);
+  let tickets = 0, score = 0, itemId = null;
+
+  if (grant.kind === "monthly") {
+    const owned = [...(profile.ownedItems || [])];
+    const giveGoal = () => {
+      const pool = normalPool(items).filter(i => !owned.includes(i.id));
+      const item = pool.length ? pool[Math.floor(random() * pool.length)] : null;
+      if (item) { owned.push(item.id); itemId = item.id; }
+      tickets += GOAL_TICKETS;
+      score += item ? 0 : GOAL_FALLBACK_SCORE;
+      return { itemId: item?.id || null, tickets: GOAL_TICKETS, score: item ? 0 : GOAL_FALLBACK_SCORE };
+    };
+    if (map.goal) {
+      // ゴール済み：進める量に関係なくゴール報酬をもう一度分
+      giveGoal();
+    } else {
+      const from = map.pos;
+      const to = Math.min(MAP_SIZE, from + amount);
+      map.pos = to;
+      for (let n = from + 1; n <= to; n++) {
+        const r = squareReward(n);
+        if (r) { tickets += r.tickets || 0; score += r.score || 0; }
+      }
+      if (to === MAP_SIZE) map.goal = giveGoal();
+    }
+    return {
+      reward: { tickets, score },
+      patch: { missions, map, ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score },
+      itemId
+    };
+  }
+
+  // daily / weekly
+  const scope = grant.kind;
+  const claimed = missions[`${scope}Claimed`];
+  for (const m of MISSIONS[scope]) {
+    if (claimed.includes(m.id)) {
+      // 受取済み：進める量に関係なく報酬をもう一度分
+      tickets += m.reward.tickets || 0;
+      score += m.reward.score || 0;
+      continue;
+    }
+    missions[scope][m.stat] += amount;
+    if (missions[scope][m.stat] >= m.goal) {
+      claimed.push(m.id);
+      tickets += m.reward.tickets || 0;
+      score += m.reward.score || 0;
+    }
+  }
+  return {
+    reward: { tickets, score },
+    patch: { missions, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score }
+  };
+}
+
 // 1回のプレイ結果をミッションとマップに反映する
 export function applyPlay(profile, { mode, correct, total, seconds }, items, now = new Date(), random = Math.random) {
   const { missions, map } = currentProgress(profile, now);

@@ -3,7 +3,8 @@ import { state, isAdmin, folderWords } from "../state.js";
 import { specialThemeForEvent, activeGachaEvents } from "../logic.js";
 import {
   loadSystemWords,
-  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, updateEvent, deleteEvent, postNotice
+  createFolder, addSystemWord, deleteSystemWord, deleteFolder, saveEvent, updateEvent, deleteEvent, postNotice,
+  createGrant, deleteGrant
 } from "../data.js";
 import { $, $$, esc, toast, busy, confirmDialog, onActions, setSegment } from "../ui.js";
 
@@ -17,6 +18,7 @@ function mount(root) {
       <button data-seg="tab" data-value="system" data-action="tab">システム英単語</button>
       <button data-seg="tab" data-value="events" data-action="tab">限定ガチャ</button>
       <button data-seg="tab" data-value="notices" data-action="tab">通知投稿</button>
+      <button data-seg="tab" data-value="grants" data-action="tab">補充配布</button>
     </div>
     <p class="muted">単語・デザインの申請受付は終了しました。</p>
 
@@ -62,6 +64,24 @@ function mount(root) {
       </form>
       <h2>投稿済み</h2>
       <ul class="rows" id="notices"></ul>
+    </div>
+
+    <div data-tab="grants">
+      <form class="panel stack" id="grant-form">
+        <h2>補充を全員に配布</h2>
+        <label class="field">日付<input type="date" name="grantDate"></label>
+        <label class="field">種類<select name="grantKind">
+          <option value="daily">デイリー</option>
+          <option value="weekly">ウィークリー</option>
+          <option value="monthly">マンスリー（マップ）</option>
+          <option value="tickets">チケット</option>
+        </select></label>
+        <label class="field">進める量／配る枚数<input type="number" name="grantAmount" min="1" step="1" value="1"></label>
+        <button class="btn btn-primary">全員に配布する</button>
+        <p class="muted">配布すると、全員が次に開いたときに自動で受け取ります。複数作れば同時に配れます（1人につき各配布1回まで）。デイリー／ウィークリー／マンスリーは、すでに終わっているミッション・ゴール済みの人には量に関係なく報酬をもう一度分そのまま配ります。終わっていない分は指定した量だけ進み、目標に届いたら報酬も配ります。</p>
+      </form>
+      <h2>配布済み</h2>
+      <ul class="rows" id="grants"></ul>
     </div>`;
 
   $("#folder-form", root).addEventListener("submit", e => {
@@ -107,6 +127,25 @@ function mount(root) {
       f.reset();
       toast("お知らせを投稿しました。");
     }, "投稿できませんでした");
+  });
+
+  const grantDateInput = $("#grant-form", root).grantDate;
+  if (grantDateInput && !grantDateInput.value) {
+    const nowJst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    grantDateInput.value = nowJst.toISOString().slice(0, 10);
+  }
+  $("#grant-form", root).addEventListener("submit", e => {
+    e.preventDefault();
+    const f = e.target;
+    const date = f.grantDate.value;
+    const kind = f.grantKind.value;
+    const amount = Math.floor(Number(f.grantAmount.value));
+    if (!date) return toast("日付を選んでください。", "error");
+    if (!amount || amount < 1) return toast("量は1以上で入力してください。", "error");
+    busy($("button", f), async () => {
+      await createGrant({ date, kind, amount });
+      toast("補充を全員に配布しました。");
+    }, "配布できませんでした");
   });
 
   $("#event-form", root).addEventListener("submit", e => {
@@ -162,6 +201,11 @@ function mount(root) {
       editingEventId = null;
       $("#event-form", root).reset();
       syncEventForm(root);
+    },
+    delGrant: async el => {
+      if (await confirmDialog({ title: `配布「${el.dataset.label}」を削除しますか？`, body: "まだ受け取っていない人は受け取れなくなります。受け取り済みの分は戻りません。", ok: "削除する", danger: true })) {
+        busy(el, () => deleteGrant(el.dataset.id), "削除できませんでした");
+      }
     },
     delEvent: async el => {
       if (await confirmDialog({ title: `「${el.dataset.label}」を削除しますか？`, ok: "削除する", danger: true })) {
@@ -244,6 +288,19 @@ function update(root) {
     const d = t?.toDate ? t.toDate() : t ? new Date(t) : null;
     return d && !Number.isNaN(d.getTime()) ? d.toLocaleString("ja-JP") : "";
   };
+  const kindLabels = { daily: "デイリー", weekly: "ウィークリー", monthly: "マンスリー（マップ）", tickets: "チケット" };
+  $("#grants", root).innerHTML = (state.grants || []).map(g => {
+    const label = `${g.date || ""} ${kindLabels[g.kind] || g.kind} ${g.amount}`;
+    return `
+    <li>
+      <div class="grow">
+        <strong>${esc(g.date || "")}</strong> ${esc(kindLabels[g.kind] || g.kind || "")}
+        <div class="muted">${g.kind === "tickets" ? `チケット${esc(g.amount)}枚` : `${esc(g.amount)}進める`}</div>
+      </div>
+      <button class="btn btn-small" data-action="delGrant" data-id="${esc(g.id)}" data-label="${esc(label)}">削除</button>
+    </li>`;
+  }).join("") || `<li class="empty">配布はまだありません。</li>`;
+
   $("#notices", root).innerHTML = state.notices.map(n => `
     <li>
       <div class="grow">

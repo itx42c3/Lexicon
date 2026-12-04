@@ -14,7 +14,8 @@ export const state = {
   folders: [],
   systemWords: [],
   systemLoaded: false, // システム英単語を読み込み済みか（遅延読み込み用）
-  notices: []          // お知らせ（新しい順）
+  notices: [],         // お知らせ（新しい順）
+  grants: []           // 管理者からの補充配布（compensations）
 };
 
 const listeners = new Set();
