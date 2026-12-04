@@ -57,19 +57,34 @@ async function loadStaticWords() {
     return null;
   }
 }
+// UIアイテム（テーマ／称号）の追加分・上書き分はリポジトリ直置き（data/ui-items.json）が正。
+// 取得できない／空のときだけ Firestore の uiItems を読む（移行期のフォールバック）。
+async function loadStaticUiItems() {
+  try {
+    const res = await fetch(new URL("../data/ui-items.json", import.meta.url), { cache: "no-cache" });
+    if (!res.ok) return null;
+    const list = await res.json();
+    if (!Array.isArray(list)) return null;
+    const valid = list.filter(i => i && i.id);
+    return valid.length ? valid : null;
+  } catch {
+    return null;
+  }
+}
 export async function loadMaster() {
   const uid = state.user?.uid;
-  const [staticWords, remoteItems] =
-    await Promise.all([loadStaticWords(), readAll("uiItems")]);
+  const [staticWords, staticItems] =
+    await Promise.all([loadStaticWords(), loadStaticUiItems()]);
   // 直置きが使えない場合のみ従来どおり Firestore から読む
   const words = staticWords ?? await readAll("words");
+  const remoteItems = staticItems ?? await readAll("uiItems");
   // コレクション未作成／ルール未反映でも本体は止めない
   const events = await readAll("gachaEvents").catch(() => []);
   const notices = (await readAll("notices").catch(() => []))
     .sort((a, b) => noticeTime(b) - noticeTime(a)); // 新しい順
   if (state.user?.uid !== uid) return;
 
-  // ui-items.js の定義が土台。Firestore の同じ id は上書き、追加分はマージ
+  // ui-items.js の定義が土台。data/ui-items.json（取れない場合は Firestore）の同じ id は上書き、追加分はマージ
   const byId = new Map(UI_ITEMS.map(i => [i.id, { ...i }]));
   for (const item of remoteItems) byId.set(item.id, { ...(byId.get(item.id) || {}), ...item });
 
