@@ -1,7 +1,7 @@
 // チケット画面（旧ガチャ画面）：最初に「ガチャ」「投資」を選び、それぞれのメニューを表示する
 import { state, ownedIds } from "../state.js";
 import { activeGachaEvents, specialThemeForEvent, gachaPool, gachaOdds, investmentPayout, INVEST_KINDS } from "../logic.js";
-import { createInvestment, listMyInvestments, settleInvestment, gachaPlaysLast12h } from "../data.js";
+import { createInvestment, listMyInvestments, settleInvestment, gachaPlaysLast12h, scoreTotalLast72h } from "../data.js";
 import { $, $$, esc, fmt, toast, busy, onActions } from "../ui.js";
 import { startDraw, isPulling, resetDraw } from "./draw.js";
 
@@ -27,7 +27,7 @@ function mount(root) {
       const amount = Number($("#inv-amount", root)?.value);
       const kind = root.querySelector('input[name="inv-kind"]:checked')?.value || "normal";
       const created = await createInvestment({ amount, kind });
-      toast(`チケット${fmt(created.amount)}枚を投資しました（基準プレイ数 ${fmt(created.baseline)}）`);
+      toast(`チケット${fmt(created.amount)}枚を投資しました（基準スコア合計 ${fmt(created.baseline)}pt）`);
       await refreshInvest(root);
       update(root);
     }, "投資できませんでした"),
@@ -54,7 +54,7 @@ function renderSection(root) {
         <h2>チケットの使い道を選んでください</h2>
         <div class="pull-buttons">
           <button class="btn btn-primary btn-big" data-action="section" data-value="gacha">ガチャ<small>チケットでアイテムを引く</small></button>
-          <button class="btn btn-big" data-action="section" data-value="invest">投資<small>ガチャプレイ数で倍率が変わる</small></button>
+          <button class="btn btn-big" data-action="section" data-value="invest">投資<small>全プレイヤーの獲得スコアで倍率が変わる</small></button>
         </div>
       </section>`;
     return;
@@ -64,15 +64,15 @@ function renderSection(root) {
       <p class="back-links"><button class="link" data-action="section" data-value="select">← チケットの使い道に戻る</button></p>
       <section class="panel">
         <h2>チケット投資</h2>
-        <p class="muted">チケットを投資すると、その時点の「直近12時間の全ユーザーのガチャプレイ総数」が基準（1倍）になります。精算時点の同総数との比率で払い戻しが変わります。いつでも精算できます。</p>
-        <p>現在の直近12時間のガチャプレイ総数：<strong id="inv-current">…</strong></p>
+        <p class="muted">チケットを投資すると、その時点の「直近72時間に全プレイヤーが獲得したスコアの合計」が基準（1倍）になります。精算時点の同合計との比率で払い戻しが変わります。いつでも精算できます。</p>
+        <p>現在の直近72時間の全プレイヤー獲得スコア合計：<strong id="inv-current">…</strong></p>
         <label class="field">投資する枚数
           <input id="inv-amount" type="number" inputmode="numeric" min="1" step="1" value="1">
         </label>
         <div class="options" role="radiogroup" aria-label="投資の種類">
           <label class="option"><input type="radio" name="inv-kind" value="normal" checked><span>通常<small>倍率そのまま</small></span></label>
           <label class="option"><input type="radio" name="inv-kind" value="double"><span>倍率2倍<small>変動が2倍になる</small></span></label>
-          <label class="option"><input type="radio" name="inv-kind" value="inverse"><span>逆変動<small>プレイ数が下がると増える</small></span></label>
+          <label class="option"><input type="radio" name="inv-kind" value="inverse"><span>逆変動<small>獲得スコアが下がると増える</small></span></label>
         </div>
         <button class="btn btn-primary btn-big btn-block" data-action="invest">投資する</button>
       </section>
@@ -110,22 +110,26 @@ function renderSection(root) {
 
 async function refreshInvest(root) {
   try {
-    const [current, list] = await Promise.all([gachaPlaysLast12h(), listMyInvestments()]);
-    investData = { current, list };
-  } catch { investData = { current: null, list: [] }; }
+    const [current, playsCurrent, list] = await Promise.all([scoreTotalLast72h(), gachaPlaysLast12h(), listMyInvestments()]);
+    investData = { current, playsCurrent, list };
+  } catch { investData = { current: null, playsCurrent: null, list: [] }; }
   if (!root.isConnected || section !== "invest") return;
   const cur = $("#inv-current", root);
-  if (cur) cur.textContent = investData.current == null ? "取得できませんでした" : `${fmt(investData.current)}回`;
+  if (cur) cur.textContent = investData.current == null ? "取得できませんでした" : `${fmt(investData.current)}pt`;
   const listEl = $("#inv-list", root);
   if (!listEl) return;
   listEl.innerHTML = investData.list.map(inv => {
-    const { ratio, payout } = investmentPayout(inv.amount, inv.kind, inv.baseline, investData.current ?? inv.baseline);
+    // 新規投資（metric:"score"）は獲得スコア合計ベース、metric 無しの旧投資はガチャプレイ回数ベース
+    const isScore = inv.metric === "score";
+    const current = isScore ? investData.current : investData.playsCurrent;
+    const unit = isScore ? "pt" : "回";
+    const { ratio, payout } = investmentPayout(inv.amount, inv.kind, inv.baseline, current ?? inv.baseline);
     const at = inv.createdAt?.toDate ? inv.createdAt.toDate() : inv.createdAt ? new Date(inv.createdAt) : null;
     const elapsed = at && !Number.isNaN(at.getTime()) ? `投資日時 ${at.toLocaleString("ja-JP")}` : "";
     return `<li>
       <div class="grow">
-        <strong>${fmt(inv.amount)}枚・${esc(kindLabel(inv.kind))}</strong>
-        <div class="muted">基準 ${fmt(inv.baseline)}回 → 現在 ${investData.current == null ? "…" : fmt(investData.current)}回／現在倍率 ${ratio.toFixed(2)}倍／精算見込み ${fmt(payout)}枚</div>
+        <strong>${fmt(inv.amount)}枚・${esc(kindLabel(inv.kind))}${isScore ? "" : "（旧基準：ガチャ回数）"}</strong>
+        <div class="muted">基準 ${fmt(inv.baseline)}${unit} → 現在 ${current == null ? "…" : `${fmt(current)}${unit}`}／現在倍率 ${ratio.toFixed(2)}倍／精算見込み ${fmt(payout)}枚</div>
         <div class="muted">${esc(elapsed)}</div>
       </div>
       <button class="btn btn-small btn-primary" data-action="settle" data-id="${esc(inv.id)}">精算する</button>
