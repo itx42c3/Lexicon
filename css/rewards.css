@@ -33,5 +33,4 @@
 .sq.here::before { content: "▼"; position: absolute; top: -15px; font-size: 13px; color: var(--text); z-index: 1; }
 @keyframes hop { to { transform: translateY(-3px); } }
 
-/* 下メニューが7項目（管理者）でも、狭い画面で文字がはみ出さないようにする */
-@media (max-width: 400px) { #nav a { font-size: 9px; letter-spacing: -.02em; } }
+/* 下メニューが7項目（管理者）のときの文字サイズ調整は app.css の #nav にまとめた */
