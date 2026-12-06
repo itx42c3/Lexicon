@@ -37,7 +37,7 @@ let current = null; // { name, view, el }
 
 nav.innerHTML = `<div class="brand">Lexicon</div>` + Object.entries(ROUTES)
   .filter(([, r]) => !r.hidden)
-  .map(([name, r]) => `<a href="#/${name}" data-route="${name}">${icon(name)}<span>${r.label}</span><b class="nav-badge" hidden></b></a>`)
+  .map(([name, r]) => `<a href="#/${name}" data-route="${name}">${icon(name === "gacha" ? "ticket" : name)}<span>${r.label}</span><b class="nav-badge" hidden></b></a>`)
   .join("");
 
 function routeName() {

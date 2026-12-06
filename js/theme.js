@@ -81,6 +81,10 @@ function setTheme(theme, colors) {
     for (const [key, v] of VAR_KEYS) if (colors[key]) body.style.setProperty(v, colors[key]);
     if (isDark(colors.bg)) body.style.setProperty("color-scheme", "dark");
   }
+  // ブラウザのアドレスバー／ステータスバーの色を、装備中のテーマに合わせる
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const surface = getComputedStyle(body).getPropertyValue("--surface").trim();
+  if (meta && surface) meta.content = surface;
 }
 
 export function applyTheme() {
