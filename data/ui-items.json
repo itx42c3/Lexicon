@@ -499,5 +499,1253 @@
       "accentText": "#1e1b4b",
       "border": "#4c1d95"
     }
+  },
+  {
+    "id": "theme_obsidian",
+    "type": "theme",
+    "theme": "theme_obsidian",
+    "name": "黒曜石テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#0b0b10",
+      "surface": "#17171f",
+      "surfaceAlt": "#22222e",
+      "text": "#f4f4f5",
+      "muted": "#a1a1aa",
+      "accent": "#c9a227",
+      "accentText": "#171205",
+      "border": "#3f3f46"
+    }
+  },
+  {
+    "id": "theme_midnight_rose",
+    "type": "theme",
+    "theme": "theme_midnight_rose",
+    "name": "真夜中の薔薇テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#1c0710",
+      "surface": "#2a0d18",
+      "surfaceAlt": "#3a1222",
+      "text": "#ffe4e6",
+      "muted": "#fda4af",
+      "accent": "#e11d48",
+      "accentText": "#ffffff",
+      "border": "#881337"
+    }
+  },
+  {
+    "id": "theme_royal_sapphire",
+    "type": "theme",
+    "theme": "theme_royal_sapphire",
+    "name": "ロイヤルサファイアテーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#060d24",
+      "surface": "#0d1b3e",
+      "surfaceAlt": "#16295a",
+      "text": "#eaf2ff",
+      "muted": "#93b4f5",
+      "accent": "#d4af37",
+      "accentText": "#1a1405",
+      "border": "#27407c"
+    }
+  },
+  {
+    "id": "theme_emerald_palace",
+    "type": "theme",
+    "theme": "theme_emerald_palace",
+    "name": "エメラルド宮殿テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#04150f",
+      "surface": "#08271c",
+      "surfaceAlt": "#0d3a29",
+      "text": "#e6fff3",
+      "muted": "#8fd8b6",
+      "accent": "#c9a227",
+      "accentText": "#171205",
+      "border": "#14532d"
+    }
+  },
+  {
+    "id": "theme_amethyst_night",
+    "type": "theme",
+    "theme": "theme_amethyst_night",
+    "name": "紫水晶の夜テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#150826",
+      "surface": "#22103f",
+      "surfaceAlt": "#301657",
+      "text": "#f3e8ff",
+      "muted": "#c4a7eb",
+      "accent": "#a855f7",
+      "accentText": "#ffffff",
+      "border": "#581c87"
+    }
+  },
+  {
+    "id": "theme_black_pearl",
+    "type": "theme",
+    "theme": "theme_black_pearl",
+    "name": "黒真珠テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#101014",
+      "surface": "#1c1c22",
+      "surfaceAlt": "#2a2a33",
+      "text": "#f5f5f4",
+      "muted": "#b8b4ad",
+      "accent": "#8e9aaf",
+      "accentText": "#0b0f14",
+      "border": "#44403c"
+    }
+  },
+  {
+    "id": "theme_solar_eclipse",
+    "type": "theme",
+    "theme": "theme_solar_eclipse",
+    "name": "皆既日食テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#0a0a08",
+      "surface": "#191912",
+      "surfaceAlt": "#26261c",
+      "text": "#fefce8",
+      "muted": "#d6c98a",
+      "accent": "#f59e0b",
+      "accentText": "#1c1005",
+      "border": "#444422"
+    }
+  },
+  {
+    "id": "theme_dragon_jade",
+    "type": "theme",
+    "theme": "theme_dragon_jade",
+    "name": "龍玉テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#031a12",
+      "surface": "#062e20",
+      "surfaceAlt": "#0a4230",
+      "text": "#e7fff2",
+      "muted": "#7fcfa5",
+      "accent": "#e0b64f",
+      "accentText": "#171205",
+      "border": "#166534"
+    }
+  },
+  {
+    "id": "theme_velvet_wine",
+    "type": "theme",
+    "theme": "theme_velvet_wine",
+    "name": "ベルベットワインテーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#1e050d",
+      "surface": "#33091a",
+      "surfaceAlt": "#471026",
+      "text": "#ffeef5",
+      "muted": "#e8a2bd",
+      "accent": "#be185d",
+      "accentText": "#ffffff",
+      "border": "#831843"
+    }
+  },
+  {
+    "id": "theme_polar_light",
+    "type": "theme",
+    "theme": "theme_polar_light",
+    "name": "極光テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#04121a",
+      "surface": "#082533",
+      "surfaceAlt": "#0d3a4a",
+      "text": "#ecfeff",
+      "muted": "#8fd8dc",
+      "accent": "#34d399",
+      "accentText": "#052e22",
+      "border": "#155e75"
+    }
+  },
+  {
+    "id": "theme_el_dorado",
+    "type": "theme",
+    "theme": "theme_el_dorado",
+    "name": "黄金郷テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#1a1202",
+      "surface": "#2b1f05",
+      "surfaceAlt": "#40300a",
+      "text": "#fffbe6",
+      "muted": "#e3c878",
+      "accent": "#f5b301",
+      "accentText": "#241a02",
+      "border": "#92600a"
+    }
+  },
+  {
+    "id": "theme_moonlit_silver",
+    "type": "theme",
+    "theme": "theme_moonlit_silver",
+    "name": "月銀テーマ",
+    "rarity": "UR",
+    "colors": {
+      "bg": "#0d1220",
+      "surface": "#182238",
+      "surfaceAlt": "#223354",
+      "text": "#eef4ff",
+      "muted": "#aebfe0",
+      "accent": "#c0cbe8",
+      "accentText": "#101828",
+      "border": "#3a4f7d"
+    }
+  },
+  {
+    "id": "theme_forest_mist",
+    "type": "theme",
+    "theme": "theme_forest_mist",
+    "name": "森霧テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#eef5ee",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e2efe2",
+      "text": "#1a2e1a",
+      "muted": "#4d7a52",
+      "accent": "#3f7d4e",
+      "accentText": "#ffffff",
+      "border": "#b9d6ba"
+    }
+  },
+  {
+    "id": "theme_desert_dune",
+    "type": "theme",
+    "theme": "theme_desert_dune",
+    "name": "砂丘テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#faf3e3",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f3e5c8",
+      "text": "#3d2c07",
+      "muted": "#96702a",
+      "accent": "#c08a1e",
+      "accentText": "#ffffff",
+      "border": "#e5cf9e"
+    }
+  },
+  {
+    "id": "theme_coral_reef",
+    "type": "theme",
+    "theme": "theme_coral_reef",
+    "name": "珊瑚礁テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#fff1ed",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffdcd2",
+      "text": "#431407",
+      "muted": "#b4552d",
+      "accent": "#f0562f",
+      "accentText": "#ffffff",
+      "border": "#ffb59f"
+    }
+  },
+  {
+    "id": "theme_lavender_field",
+    "type": "theme",
+    "theme": "theme_lavender_field",
+    "name": "ラベンダー畑テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#f5f0ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e9defc",
+      "text": "#2e1065",
+      "muted": "#7c5cbf",
+      "accent": "#8b5cf6",
+      "accentText": "#ffffff",
+      "border": "#cdbcf5"
+    }
+  },
+  {
+    "id": "theme_matcha",
+    "type": "theme",
+    "theme": "theme_matcha",
+    "name": "抹茶テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#f2f7e8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e3edd3",
+      "text": "#22330d",
+      "muted": "#5f7d33",
+      "accent": "#6d9c2f",
+      "accentText": "#ffffff",
+      "border": "#c3d69b"
+    }
+  },
+  {
+    "id": "theme_denim",
+    "type": "theme",
+    "theme": "theme_denim",
+    "name": "デニムテーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#eef2f7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#dde6f0",
+      "text": "#17263a",
+      "muted": "#48698c",
+      "accent": "#2f5d8a",
+      "accentText": "#ffffff",
+      "border": "#b3c6da"
+    }
+  },
+  {
+    "id": "theme_sunset_beach",
+    "type": "theme",
+    "theme": "theme_sunset_beach",
+    "name": "夕浜テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#fff3e8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffe0cd",
+      "text": "#3d1c07",
+      "muted": "#a85f2c",
+      "accent": "#ea6a2a",
+      "accentText": "#ffffff",
+      "border": "#ffc49e"
+    }
+  },
+  {
+    "id": "theme_coffee_house",
+    "type": "theme",
+    "theme": "theme_coffee_house",
+    "name": "珈琲館テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#f7f1ea",
+      "surface": "#ffffff",
+      "surfaceAlt": "#eadfd2",
+      "text": "#2b1a10",
+      "muted": "#7d5a40",
+      "accent": "#8a5a2b",
+      "accentText": "#ffffff",
+      "border": "#d8bf9f"
+    }
+  },
+  {
+    "id": "theme_snow_onsen",
+    "type": "theme",
+    "theme": "theme_snow_onsen",
+    "name": "雪見温泉テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#edf6f7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ddefef",
+      "text": "#0f2e33",
+      "muted": "#4a7d84",
+      "accent": "#2e8b94",
+      "accentText": "#ffffff",
+      "border": "#bfe0e2"
+    }
+  },
+  {
+    "id": "theme_peacock",
+    "type": "theme",
+    "theme": "theme_peacock",
+    "name": "孔雀テーマ",
+    "rarity": "SR",
+    "colors": {
+      "bg": "#e8fbf4",
+      "surface": "#ffffff",
+      "surfaceAlt": "#d2f2e4",
+      "text": "#06281e",
+      "muted": "#2f7d68",
+      "accent": "#0f766e",
+      "accentText": "#ffffff",
+      "border": "#9fdcc8"
+    }
+  },
+  {
+    "id": "theme_strawberry_milk",
+    "type": "theme",
+    "theme": "theme_strawberry_milk",
+    "name": "苺ミルクテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fff0f4",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffe0ea",
+      "text": "#4a0e1e",
+      "muted": "#b04a67",
+      "accent": "#ec5f8a",
+      "accentText": "#ffffff",
+      "border": "#ffb9cd"
+    }
+  },
+  {
+    "id": "theme_soda_pop",
+    "type": "theme",
+    "theme": "theme_soda_pop",
+    "name": "ソーダポップテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#ecfbff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#d6f4fd",
+      "text": "#083344",
+      "muted": "#2b7d99",
+      "accent": "#0ea5c9",
+      "accentText": "#ffffff",
+      "border": "#a5e6f5"
+    }
+  },
+  {
+    "id": "theme_honey_lemon",
+    "type": "theme",
+    "theme": "theme_honey_lemon",
+    "name": "ハニーレモンテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fefce8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fdf3c7",
+      "text": "#422006",
+      "muted": "#a17c1a",
+      "accent": "#eab308",
+      "accentText": "#422006",
+      "border": "#fde68a"
+    }
+  },
+  {
+    "id": "theme_mint_choco",
+    "type": "theme",
+    "theme": "theme_mint_choco",
+    "name": "ミントチョコテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#ecfdf5",
+      "surface": "#ffffff",
+      "surfaceAlt": "#d1fae5",
+      "text": "#2b1a12",
+      "muted": "#5d7d6b",
+      "accent": "#10b981",
+      "accentText": "#ffffff",
+      "border": "#a7f3d0"
+    }
+  },
+  {
+    "id": "theme_sakura_mochi",
+    "type": "theme",
+    "theme": "theme_sakura_mochi",
+    "name": "桜餅テーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fdf2f4",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fce7eb",
+      "text": "#3f0d18",
+      "muted": "#a34d63",
+      "accent": "#d96b84",
+      "accentText": "#ffffff",
+      "border": "#f5c2cd"
+    }
+  },
+  {
+    "id": "theme_ramune",
+    "type": "theme",
+    "theme": "theme_ramune",
+    "name": "ラムネテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#eff6ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#dbeafe",
+      "text": "#172554",
+      "muted": "#4a6fa5",
+      "accent": "#3b82f6",
+      "accentText": "#ffffff",
+      "border": "#bfdbfe"
+    }
+  },
+  {
+    "id": "theme_momo",
+    "type": "theme",
+    "theme": "theme_momo",
+    "name": "蜜桃テーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fff5f0",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffe8dc",
+      "text": "#431407",
+      "muted": "#b0603a",
+      "accent": "#f07f4f",
+      "accentText": "#ffffff",
+      "border": "#ffcdb5"
+    }
+  },
+  {
+    "id": "theme_caramel",
+    "type": "theme",
+    "theme": "theme_caramel",
+    "name": "キャラメルテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fdf6ec",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f7e8d0",
+      "text": "#3a2405",
+      "muted": "#9c7038",
+      "accent": "#c98a2d",
+      "accentText": "#ffffff",
+      "border": "#ecd3a8"
+    }
+  },
+  {
+    "id": "theme_aquamarine",
+    "type": "theme",
+    "theme": "theme_aquamarine",
+    "name": "アクアマリンテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#ecfeff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#cffafe",
+      "text": "#083344",
+      "muted": "#3d8a99",
+      "accent": "#06a8c9",
+      "accentText": "#ffffff",
+      "border": "#a5f3fc"
+    }
+  },
+  {
+    "id": "theme_rose_quartz",
+    "type": "theme",
+    "theme": "theme_rose_quartz",
+    "name": "ローズクォーツテーマ",
+    "rarity": "R",
+    "colors": {
+      "bg": "#fdf2f8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fce7f3",
+      "text": "#500724",
+      "muted": "#a34d73",
+      "accent": "#db2777",
+      "accentText": "#ffffff",
+      "border": "#f9a8d4"
+    }
+  },
+  {
+    "id": "theme_milk",
+    "type": "theme",
+    "theme": "theme_milk",
+    "name": "ミルクテーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#fefefe",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f5f5f4",
+      "text": "#292524",
+      "muted": "#78716c",
+      "accent": "#a8a29e",
+      "accentText": "#ffffff",
+      "border": "#e7e5e4"
+    }
+  },
+  {
+    "id": "theme_sorairo",
+    "type": "theme",
+    "theme": "theme_sorairo",
+    "name": "空色テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#f0f9ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e0f2fe",
+      "text": "#0c2d42",
+      "muted": "#527d99",
+      "accent": "#38a5d8",
+      "accentText": "#ffffff",
+      "border": "#bae6fd"
+    }
+  },
+  {
+    "id": "theme_sunairo",
+    "type": "theme",
+    "theme": "theme_sunairo",
+    "name": "砂色テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#faf7f0",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f0e9da",
+      "text": "#33302a",
+      "muted": "#857a66",
+      "accent": "#a89a7d",
+      "accentText": "#ffffff",
+      "border": "#e3dac6"
+    }
+  },
+  {
+    "id": "theme_shinme",
+    "type": "theme",
+    "theme": "theme_shinme",
+    "name": "新芽テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#f4fbf0",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e6f5dd",
+      "text": "#1e3311",
+      "muted": "#5d8a45",
+      "accent": "#65a83d",
+      "accentText": "#ffffff",
+      "border": "#cdeab9"
+    }
+  },
+  {
+    "id": "theme_kumo",
+    "type": "theme",
+    "theme": "theme_kumo",
+    "name": "雲テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#f8fafc",
+      "surface": "#ffffff",
+      "surfaceAlt": "#eef2f7",
+      "text": "#1e293b",
+      "muted": "#64748b",
+      "accent": "#7d9dbd",
+      "accentText": "#ffffff",
+      "border": "#dde6ef"
+    }
+  },
+  {
+    "id": "theme_nezumi",
+    "type": "theme",
+    "theme": "theme_nezumi",
+    "name": "鼠色テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#f4f4f5",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e9e9ec",
+      "text": "#27272a",
+      "muted": "#6b6b73",
+      "accent": "#71717a",
+      "accentText": "#ffffff",
+      "border": "#d4d4d8"
+    }
+  },
+  {
+    "id": "theme_cream",
+    "type": "theme",
+    "theme": "theme_cream",
+    "name": "クリームテーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#fffdf5",
+      "surface": "#ffffff",
+      "surfaceAlt": "#faf3dd",
+      "text": "#3a3325",
+      "muted": "#8a7f5f",
+      "accent": "#b3a06a",
+      "accentText": "#ffffff",
+      "border": "#eee5c8"
+    }
+  },
+  {
+    "id": "theme_asagiri",
+    "type": "theme",
+    "theme": "theme_asagiri",
+    "name": "朝霧テーマ",
+    "rarity": "N",
+    "colors": {
+      "bg": "#f2f7f7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e4eeee",
+      "text": "#1f2e2e",
+      "muted": "#5f7d7d",
+      "accent": "#6d9999",
+      "accentText": "#ffffff",
+      "border": "#cfdfdf"
+    }
+  },
+  {
+    "id": "title_goi_no_hasya",
+    "type": "title",
+    "title": "語彙の覇者",
+    "name": "称号：語彙の覇者",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_kotoba_no_kotei",
+    "type": "title",
+    "title": "言葉の皇帝",
+    "name": "称号：言葉の皇帝",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_eien_no_jisho",
+    "type": "title",
+    "title": "永遠の辞書",
+    "name": "称号：永遠の辞書",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_shinwa_hunter",
+    "type": "title",
+    "title": "神話級ハンター",
+    "name": "称号：神話級ハンター",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_tenku_no_tango_god",
+    "type": "title",
+    "title": "天空の単語神",
+    "name": "称号：天空の単語神",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_kyukyoku_no_gengo_ou",
+    "type": "title",
+    "title": "究極の言語王",
+    "name": "称号：究極の言語王",
+    "rarity": "UR"
+  },
+  {
+    "id": "title_ginga_no_shisho",
+    "type": "title",
+    "title": "銀河の司書",
+    "name": "称号：銀河の司書",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_tsukikage_no_kensei",
+    "type": "title",
+    "title": "月影の剣聖",
+    "name": "称号：月影の剣聖",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_goi_no_kenou",
+    "type": "title",
+    "title": "語彙の賢王",
+    "name": "称号：語彙の賢王",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_shinen_no_shikisha",
+    "type": "title",
+    "title": "深淵の識者",
+    "name": "称号：深淵の識者",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_kosai_no_majutsushi",
+    "type": "title",
+    "title": "虹彩の魔術師",
+    "name": "称号：虹彩の魔術師",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_densetsu_no_bungo",
+    "type": "title",
+    "title": "伝説の文豪",
+    "name": "称号：伝説の文豪",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_tango_kikoushi",
+    "type": "title",
+    "title": "単語界の貴公子",
+    "name": "称号：単語界の貴公子",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_hoshiyomi_madoshi",
+    "type": "title",
+    "title": "星詠みの魔導士",
+    "name": "称号：星詠みの魔導士",
+    "rarity": "SSR"
+  },
+  {
+    "id": "title_kiri_no_tansakusha",
+    "type": "title",
+    "title": "霧の探索者",
+    "name": "称号：霧の探索者",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_honoo_spell_knight",
+    "type": "title",
+    "title": "炎のスペルナイト",
+    "name": "称号：炎のスペルナイト",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_koori_no_shisho",
+    "type": "title",
+    "title": "氷の司書",
+    "name": "称号：氷の司書",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_raimei_no_shijin",
+    "type": "title",
+    "title": "雷鳴の詩人",
+    "name": "称号：雷鳴の詩人",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_shinra_no_gakusha",
+    "type": "title",
+    "title": "森羅の学者",
+    "name": "称号：森羅の学者",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_sunadokei_no_bannin",
+    "type": "title",
+    "title": "砂時計の番人",
+    "name": "称号：砂時計の番人",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_yunagi_no_tabibito",
+    "type": "title",
+    "title": "夕凪の旅人",
+    "name": "称号：夕凪の旅人",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_seigyoku_no_kishi",
+    "type": "title",
+    "title": "青玉の騎士",
+    "name": "称号：青玉の騎士",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_hiiro_no_tankyusha",
+    "type": "title",
+    "title": "緋色の探求者",
+    "name": "称号：緋色の探求者",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_umi_no_hoshi_yomi",
+    "type": "title",
+    "title": "海の星読み",
+    "name": "称号：海の星読み",
+    "rarity": "SR"
+  },
+  {
+    "id": "title_chiisana_bungo",
+    "type": "title",
+    "title": "小さな文豪",
+    "name": "称号：小さな文豪",
+    "rarity": "R"
+  },
+  {
+    "id": "title_goi_no_mihariban",
+    "type": "title",
+    "title": "語彙の見張り番",
+    "name": "称号：語彙の見張り番",
+    "rarity": "R"
+  },
+  {
+    "id": "title_page_no_tabibito",
+    "type": "title",
+    "title": "ページの旅人",
+    "name": "称号：ページの旅人",
+    "rarity": "R"
+  },
+  {
+    "id": "title_ink_no_tsukaite",
+    "type": "title",
+    "title": "インクの使い手",
+    "name": "称号：インクの使い手",
+    "rarity": "R"
+  },
+  {
+    "id": "title_tango_no_shikakenin",
+    "type": "title",
+    "title": "単語の仕掛け人",
+    "name": "称号：単語の仕掛け人",
+    "rarity": "R"
+  },
+  {
+    "id": "title_asatsuyu_no_dokusha",
+    "type": "title",
+    "title": "朝露の読書家",
+    "name": "称号：朝露の読書家",
+    "rarity": "R"
+  },
+  {
+    "id": "title_kazeyomi_no_seito",
+    "type": "title",
+    "title": "風読みの生徒",
+    "name": "称号：風読みの生徒",
+    "rarity": "R"
+  },
+  {
+    "id": "title_kaigara_collector",
+    "type": "title",
+    "title": "貝殻の収集家",
+    "name": "称号：貝殻の収集家",
+    "rarity": "R"
+  },
+  {
+    "id": "title_kamihikoki_pilot",
+    "type": "title",
+    "title": "紙飛行機のパイロット",
+    "name": "称号：紙飛行機のパイロット",
+    "rarity": "R"
+  },
+  {
+    "id": "title_mamehon_collector",
+    "type": "title",
+    "title": "豆本コレクター",
+    "name": "称号：豆本コレクター",
+    "rarity": "R"
+  },
+  {
+    "id": "title_tango_no_tamago",
+    "type": "title",
+    "title": "単語の卵",
+    "name": "称号：単語の卵",
+    "rarity": "N"
+  },
+  {
+    "id": "title_hiyokko_dokusha",
+    "type": "title",
+    "title": "ひよっこ読者",
+    "name": "称号：ひよっこ読者",
+    "rarity": "N"
+  },
+  {
+    "id": "title_memochou_no_aibou",
+    "type": "title",
+    "title": "メモ帳の相棒",
+    "name": "称号：メモ帳の相棒",
+    "rarity": "N"
+  },
+  {
+    "id": "title_enpitsu_no_yosei",
+    "type": "title",
+    "title": "鉛筆の妖精",
+    "name": "称号：鉛筆の妖精",
+    "rarity": "N"
+  },
+  {
+    "id": "title_shiori_no_sei",
+    "type": "title",
+    "title": "しおりの精",
+    "name": "称号：しおりの精",
+    "rarity": "N"
+  },
+  {
+    "id": "title_hirune_dokusha",
+    "type": "title",
+    "title": "お昼寝読書家",
+    "name": "称号：お昼寝読書家",
+    "rarity": "N"
+  },
+  {
+    "id": "reward_clears75",
+    "type": "title",
+    "title": "歴戦のハンター",
+    "name": "称号：歴戦のハンター（クリア75回報酬）",
+    "rarity": "SSR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 75
+    }
+  },
+  {
+    "id": "reward_clears150",
+    "type": "title",
+    "title": "千里のハンター",
+    "name": "称号：千里のハンター（クリア150回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 150
+    }
+  },
+  {
+    "id": "reward_clears200",
+    "type": "title",
+    "title": "疾風のレジェンド",
+    "name": "称号：疾風のレジェンド（クリア200回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 200
+    }
+  },
+  {
+    "id": "reward_clears300",
+    "type": "title",
+    "title": "不死鳥ハンター",
+    "name": "称号：不死鳥ハンター（クリア300回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 300
+    }
+  },
+  {
+    "id": "reward_clears400",
+    "type": "title",
+    "title": "天駆ける覇者",
+    "name": "称号：天駆ける覇者（クリア400回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 400
+    }
+  },
+  {
+    "id": "reward_clears500",
+    "type": "title",
+    "title": "五百傑の頂",
+    "name": "称号：五百傑の頂（クリア500回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 500
+    }
+  },
+  {
+    "id": "reward_clears750",
+    "type": "title",
+    "title": "語彙の求道王",
+    "name": "称号：語彙の求道王（クリア750回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 750
+    }
+  },
+  {
+    "id": "reward_clears1000",
+    "type": "title",
+    "title": "千回クリアの神話",
+    "name": "称号：千回クリアの神話（クリア1000回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "clears",
+      "threshold": 1000
+    }
+  },
+  {
+    "id": "reward_score10000",
+    "type": "title",
+    "title": "スコアの匠",
+    "name": "称号：スコアの匠（累計10000pt報酬）",
+    "rarity": "R",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 10000
+    }
+  },
+  {
+    "id": "reward_score30000",
+    "type": "title",
+    "title": "スコアの覇者",
+    "name": "称号：スコアの覇者（累計30000pt報酬）",
+    "rarity": "SSR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 30000
+    }
+  },
+  {
+    "id": "reward_score50000",
+    "type": "title",
+    "title": "スコアレジェンド",
+    "name": "称号：スコアレジェンド（累計50000pt報酬）",
+    "rarity": "SSR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 50000
+    }
+  },
+  {
+    "id": "reward_score100000",
+    "type": "title",
+    "title": "十万点の王",
+    "name": "称号：十万点の王（累計100000pt報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 100000
+    }
+  },
+  {
+    "id": "reward_score200000",
+    "type": "title",
+    "title": "スコアの皇帝",
+    "name": "称号：スコアの皇帝（累計200000pt報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 200000
+    }
+  },
+  {
+    "id": "reward_score300000",
+    "type": "title",
+    "title": "スコアの銀河王",
+    "name": "称号：スコアの銀河王（累計300000pt報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 300000
+    }
+  },
+  {
+    "id": "reward_score400000",
+    "type": "title",
+    "title": "スコアの覇神",
+    "name": "称号：スコアの覇神（累計400000pt報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 400000
+    }
+  },
+  {
+    "id": "reward_score500000",
+    "type": "title",
+    "title": "五十万点の伝説",
+    "name": "称号：五十万点の伝説（累計500000pt報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "score",
+      "threshold": 500000
+    }
+  },
+  {
+    "id": "reward_battles20",
+    "type": "title",
+    "title": "戦場の新星",
+    "name": "称号：戦場の新星（対戦20回報酬）",
+    "rarity": "SR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 20
+    }
+  },
+  {
+    "id": "reward_battles50",
+    "type": "title",
+    "title": "対戦の猛者",
+    "name": "称号：対戦の猛者（対戦50回報酬）",
+    "rarity": "SSR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 50
+    }
+  },
+  {
+    "id": "reward_battles75",
+    "type": "title",
+    "title": "百戦の闘士",
+    "name": "称号：百戦の闘士（対戦75回報酬）",
+    "rarity": "SSR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 75
+    }
+  },
+  {
+    "id": "reward_battles100",
+    "type": "title",
+    "title": "対戦の覇王",
+    "name": "称号：対戦の覇王（対戦100回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 100
+    }
+  },
+  {
+    "id": "reward_battles150",
+    "type": "title",
+    "title": "戦場の支配者",
+    "name": "称号：戦場の支配者（対戦150回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 150
+    }
+  },
+  {
+    "id": "reward_battles200",
+    "type": "title",
+    "title": "二百戦の鬼神",
+    "name": "称号：二百戦の鬼神（対戦200回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 200
+    }
+  },
+  {
+    "id": "reward_battles300",
+    "type": "title",
+    "title": "対戦の戦神",
+    "name": "称号：対戦の戦神（対戦300回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 300
+    }
+  },
+  {
+    "id": "reward_battles500",
+    "type": "title",
+    "title": "五百戦の覇神",
+    "name": "称号：五百戦の覇神（対戦500回報酬）",
+    "rarity": "UR",
+    "rewardOnly": true,
+    "reward": {
+      "kind": "battles",
+      "threshold": 500
+    }
   }
 ]
