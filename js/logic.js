@@ -128,8 +128,8 @@ export const INVEST_KINDS = {
   double: "倍率2倍",
   inverse: "逆変動"
 };
-// baseline: 投資時点の直近12時間の全ユーザーのガチャプレイ総数
-// current: 精算時点の同総数。ratio = current / baseline（baseline=0 のとき 1）
+// baseline: 投資時点の直近72時間に全プレイヤーが獲得したスコアの合計
+// current: 精算時点の同合計。ratio = current / baseline（baseline=0 のとき 1）
 export function investmentRatio(baseline, current) {
   const b = Number(baseline) || 0;
   return b > 0 ? (Number(current) || 0) / b : 1;
