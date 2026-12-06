@@ -1,8 +1,9 @@
-// ランキング（累計スコア／対戦TOP15）
+// ランキング（累計スコア／月別スコア／対戦TOP15）
 import { state } from "../state.js";
 import { loadRanking } from "../data.js";
 import { nameBand, titleBand } from "../theme.js";
 import { $, esc, num, fmt, onActions, setSegment } from "../ui.js";
+import { periodKeys } from "../rewards.js";
 
 let board = "total";
 let data = null;
@@ -13,6 +14,7 @@ function mount(root) {
     <div class="toolbar">
       <div class="segment" role="group" aria-label="ランキングの種類">
         <button data-seg="board" data-value="total" data-action="board">累計スコア</button>
+        <button data-seg="board" data-value="monthly" data-action="board">月別スコア</button>
         <button data-seg="board" data-value="battle" data-action="board">対戦TOP15</button>
       </div>
       <button class="btn btn-small" data-action="refresh">更新</button>
@@ -63,7 +65,20 @@ function update(root) {
   if (!data) return void (list.innerHTML = `<li class="empty">読み込み中…</li>`);
 
   const users = new Map(data.users.map(u => [u.id, u]));
-  if (board === "total") {
+  if (board === "monthly") {
+    const month = periodKeys().month;
+    const monthly = data.users.filter(u => u.monthlyKey === month)
+      .sort((a, b) => num(b.monthlyScore) - num(a.monthlyScore));
+    const index = monthly.findIndex(u => u.id === state.user.uid);
+    if (index >= 0) {
+      const gap = index > 0 ? num(monthly[index - 1].monthlyScore) - num(monthly[index].monthlyScore) : 0;
+      mine.hidden = false;
+      mine.textContent = index === 0 ? "今月の月別ランキングで現在1位です。" : `今月の月別ランキングであなたは${index + 1}位。ひとつ上まで ${fmt(gap)} pt です。`;
+    }
+    list.innerHTML = monthly.map((u, i) => row(i + 1, u.id,
+      `${nameBand(u.nickname || "プレイヤー", u.equippedTheme)}<div>${titleBand(u.equippedTitle)}</div>`,
+      u.monthlyScore, `累計${fmt(u.score)}pt`)).join("") || `<li class="empty">今月の月別スコアはまだありません</li>`;
+  } else if (board === "total") {
     const index = data.users.findIndex(u => u.id === state.user.uid);
     if (index >= 0) {
       const gap = index > 0 ? num(data.users[index - 1].score) - num(data.users[index].score) : 0;

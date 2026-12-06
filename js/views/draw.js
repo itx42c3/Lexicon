@@ -109,7 +109,7 @@ function revealHtml() {
       <div class="rays" aria-hidden="true"></div>
       <div class="burst" aria-hidden="true">${particles([10, 14, 24, 36, 52, 70][t])}</div>
       <article class="prize rarity-${rarity(r.item)}" aria-live="polite">
-        ${r.special ? `<strong class="special-label">特別テーマ当選（1%）</strong>` : ""}
+        ${r.special ? `<strong class="special-label">特別テーマ当選</strong>` : ""}
         <div class="prize-rarity">${rarity(r.item)}</div>
         <span class="muted">${r.item.type === "title" ? "称号" : "テーマ"}</span>
         <h2>${esc(r.item.name)}</h2>
@@ -138,7 +138,7 @@ function summaryHtml() {
         ${draw.results.map((r, i) => `
           <article class="draw rarity-${rarity(r.item)} ${r.special ? "special-hit" : ""}" style="--i:${i}">
             <div><span class="tag rarity-${rarity(r.item)}">${rarity(r.item)}</span> <span class="muted">${r.item.type === "title" ? "称号" : "テーマ"}</span></div>
-            ${r.special ? `<strong class="special-label">特別テーマ当選（1%）</strong>` : ""}
+            ${r.special ? `<strong class="special-label">特別テーマ当選</strong>` : ""}
             <h3>${esc(r.item.name)}</h3>
             <p class="${r.isDuplicate ? "muted" : "good"}">${r.isDuplicate ? "所持済み" : "NEW"} +${r.bonus} pt</p>
             ${equipButton(r.item)}

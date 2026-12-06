@@ -115,8 +115,7 @@ const elapsed = () => (performance.now() - game.startTime) / 1000;
 function submitSpell() {
   if (!game || game.locked) return;
   const input = $("#answer", rootEl);
-  const value = normalizeAnswer(input.value);
-  if (!value) return input.focus();
+  const value = normalizeAnswer(input.value); // 空欄でも解答できる（空欄は不正解として処理する）
   const q = game.questions[game.index];
   if (game.mode !== "battle") $$(".spell input, .spell button", rootEl).forEach(el => { el.disabled = true; });
   answer(value === normalizeAnswer(q.en), q.en);
@@ -191,6 +190,7 @@ function finish() {
     Object.assign(g, clearReward(g.mode, g.correct, total));
     p.tickets = (p.tickets ?? 0) + g.ticket;
     p.score = (p.score ?? 0) + g.score;
+    p.monthlyScore = (p.monthlyScore ?? 0) + g.score;
     p.clears = (p.clears ?? 0) + 1;
   }
   showResult(g);
@@ -220,6 +220,7 @@ async function save(g) {
         g.counted = true;
         if (state.user?.uid !== uid) return;
         state.profile.score = (state.profile.score ?? 0) + g.score;
+        state.profile.monthlyScore = (state.profile.monthlyScore ?? 0) + g.score;
         state.profile.battles = (state.profile.battles ?? 0) + 1;
         emit();
       }
@@ -280,7 +281,7 @@ function showResult(g) {
     <div class="actions">
       <button class="btn btn-primary btn-big" data-action="again">もう一度</button>
       ${g.mode === "battle" ? `<a class="btn btn-big" href="#/ranking">ランキングを見る</a>`
-        : tickets > 0 ? `<a class="btn btn-big" href="#/gacha">ガチャを引く</a>` : ""}
+        : tickets > 0 ? `<a class="btn btn-big" href="#/gacha">チケットを使う</a>` : ""}
       <a class="btn btn-big" href="#/home">ホームへ</a>
     </div>
     ${review(g)}`;

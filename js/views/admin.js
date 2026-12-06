@@ -45,7 +45,7 @@ function mount(root) {
         <label class="field">ガチャ名<input name="eventName" placeholder="夏祭りガチャ"></label>
         <label class="field">開始<input type="datetime-local" name="start"></label>
         <label class="field">終了<input type="datetime-local" name="end"></label>
-        <label class="field">特別テーマ（1%で排出）<select name="special"></select></label>
+        <label class="field">特別テーマ（UR枠0.5%で排出）<select name="special"></select></label>
         <button class="btn btn-primary" id="event-submit">限定ガチャを保存</button>
         <button class="btn" type="button" data-action="cancelEventEdit" id="event-cancel" hidden>編集をやめる</button>
         <p class="muted">限定ガチャは複数作れて、期間が重なれば同時開催になります。内容を変えるときは「設定済み」の編集ボタンから。</p>

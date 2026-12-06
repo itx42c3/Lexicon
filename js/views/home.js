@@ -78,6 +78,7 @@ function update(root) {
     <div class="who">${nameBand(p.nickname || "プレイヤー", p.equippedTheme)} ${titleBand(p.equippedTitle)}</div>
     <dl class="stats">
       <div><dt>累計スコア</dt><dd>${fmt(p.score)}</dd></div>
+      <div><dt>今月のスコア</dt><dd>${fmt(p.monthlyScore)}</dd></div>
       <div><dt>クリア</dt><dd>${fmt(p.clears)}</dd></div>
       <div><dt>対戦</dt><dd>${fmt(p.battles)}</dd></div>
     </dl>`;
