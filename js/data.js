@@ -1,12 +1,13 @@
 // Firestore の読み書きはすべてここ。コレクション名とドキュメントの形は従来のまま。
 import {
   db, doc, getDoc, setDoc, updateDoc, collection, increment, arrayUnion, runTransaction,
-  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp
+  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, where
 } from "./firebase.js";
 import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
 import { state, emit, ownedIds, folderWords } from "./state.js";
 import { DEFAULT_TITLE } from "./logic.js";
-import { applyPlay, applyClaim, applyDailyCompensation, applyGrant } from "./rewards.js";
+import { applyPlay, applyClaim, applyDailyCompensation, applyGrant, periodKeys, monthlyPatch, monthlySettlement, monthlyTop10 } from "./rewards.js";
+import { investmentPayout } from "./logic.js";
 
 const userRef = () => doc(db, "users", state.user.uid);
 const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -20,7 +21,7 @@ export async function ensureProfile(user, nickname = "") {
   if (!snap.exists()) {
     profile = {
       nickname: nickname || user.email.split("@")[0],
-      tickets: 2, score: 0, clears: 0, battles: 0,
+      tickets: 2, score: 0, monthlyScore: 0, monthlyKey: periodKeys().month, monthlySettledFor: null, clears: 0, battles: 0,
       equippedTheme: "default", equippedTitle: DEFAULT_TITLE,
       ownedItems: [...STARTER_ITEM_IDS]
     };
@@ -32,6 +33,11 @@ export async function ensureProfile(user, nickname = "") {
     if (missing.length) {
       profile.ownedItems = [...owned, ...missing];
       await updateDoc(ref, { ownedItems: profile.ownedItems });
+    }
+    if (!profile.monthlyKey) {
+      profile.monthlyScore = 0;
+      profile.monthlyKey = periodKeys().month;
+      await updateDoc(ref, { monthlyScore: 0, monthlyKey: profile.monthlyKey });
     }
     if (nickname && !profile.nickname) {
       profile.nickname = nickname;
@@ -138,7 +144,7 @@ export async function loadRanking() {
 /* ---------- プレイ結果・報酬 ---------- */
 
 export const saveClear = ({ ticket, score }) =>
-  updateDoc(userRef(), { tickets: increment(ticket), score: increment(score), clears: increment(1) });
+  updateDoc(userRef(), { tickets: increment(ticket), score: increment(score), monthlyScore: increment(score), clears: increment(1) });
 
 export const addBattleRecord = ({ score, correct, total, seconds }) =>
   addDoc(collection(db, "battleScores"), {
@@ -148,7 +154,7 @@ export const addBattleRecord = ({ score, correct, total, seconds }) =>
     createdAt: serverTimestamp()
   });
 
-export const addBattleTotals = score => updateDoc(userRef(), { score: increment(score), battles: increment(1) });
+export const addBattleTotals = score => updateDoc(userRef(), { score: increment(score), monthlyScore: increment(score), battles: increment(1) });
 
 // 条件を満たした未所持の行動報酬称号を付与する（一度だけ）
 export async function grantMilestones() {
@@ -281,7 +287,7 @@ export async function spendTicketsOnDraws(draws) {
       bonusTotal += bonus;
       return { item, special, isDuplicate, bonus };
     });
-    const profile = { tickets: tickets - count, score: (data.score ?? 0) + bonusTotal, ownedItems: [...owned] };
+    const profile = { tickets: tickets - count, score: (data.score ?? 0) + bonusTotal, ...monthlyPatch(data, bonusTotal), ownedItems: [...owned] };
     tx.update(ref, profile);
     return { results, bonusTotal, profile };
   });
@@ -289,7 +295,102 @@ export async function spendTicketsOnDraws(draws) {
     Object.assign(state.profile, saved.profile);
     emit();
   }
+  // 投資の倍率計算用にガチャプレイを記録（失敗してもガチャ結果には影響させない）
+  if (!saved.short) {
+    addDoc(collection(db, "gachaPlays"), { uid: state.user.uid, count, at: serverTimestamp() }).catch(() => {});
+  }
   return saved;
+}
+
+/* ---------- 月別スコアの精算 ---------- */
+
+// ログイン時：monthlyKey が前月以前なら精算する。最初に精算するユーザーが
+// monthlyRankings/<前月> に上位10位のスナップショットを作り、後続はそれを使う
+export async function settleMonthlyIfNeeded() {
+  const p = state.profile;
+  if (!p?.monthlyKey) return null;
+  const current = periodKeys().month;
+  if (p.monthlyKey >= current) return null;
+  const prevKey = p.monthlyKey;
+  const snapRef = doc(db, "monthlyRankings", prevKey);
+  let snap = await getDoc(snapRef).catch(() => null);
+  if (!snap?.exists()) {
+    const top = monthlyTop10(await readAll("users"), prevKey);
+    await setDoc(snapRef, { month: prevKey, top, createdAt: serverTimestamp() }).catch(() => {});
+    snap = await getDoc(snapRef).catch(() => null);
+  }
+  const top = snap?.exists() ? (snap.data().top || []) : monthlyTop10(await readAll("users"), prevKey);
+  const uid = state.user.uid;
+  const outcome = await updateProgress(data => monthlySettlement({ ...data, uid }, top));
+  if (!outcome) return null;
+  return outcome;
+}
+
+/* ---------- チケット投資 ---------- */
+
+const playsTime = v => {
+  if (!v) return 0;
+  if (typeof v.toMillis === "function") return v.toMillis();
+  const ms = new Date(v).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+};
+
+// 直近12時間の全ユーザーのガチャプレイ総数（gachaPlays の count 合計）
+export async function gachaPlaysLast12h(now = Date.now()) {
+  const docs = await readAll("gachaPlays").catch(() => []);
+  const since = now - 12 * 60 * 60 * 1000;
+  return docs.filter(d => playsTime(d.at) >= since).reduce((s, d) => s + (Number(d.count) || 1), 0);
+}
+
+export async function createInvestment({ amount, kind }) {
+  amount = Math.floor(Number(amount) || 0);
+  if (amount < 1) throw new Error("1枚以上投資してください");
+  if (!["normal", "double", "inverse"].includes(kind)) throw new Error("投資の種類が不正です");
+  const baseline = await gachaPlaysLast12h();
+  const ref = userRef();
+  const ok = await runTransaction(db, async tx => {
+    const data = (await tx.get(ref)).data() || {};
+    if ((data.tickets ?? 0) < amount) return false;
+    tx.update(ref, { tickets: (data.tickets ?? 0) - amount });
+    return true;
+  });
+  if (!ok) throw new Error("チケットが足りません");
+  if (state.profile) { state.profile.tickets -= amount; emit(); }
+  try {
+    const invRef = await addDoc(collection(db, "investments"), {
+      uid: state.user.uid, amount, kind, baseline, settled: false, createdAt: serverTimestamp()
+    });
+    return { id: invRef.id, amount, kind, baseline };
+  } catch (err) {
+    await updateDoc(ref, { tickets: increment(amount) }).catch(() => {});
+    if (state.profile) { state.profile.tickets += amount; emit(); }
+    throw err;
+  }
+}
+
+export async function listMyInvestments() {
+  const snap = await getDocs(query(collection(db, "investments"), where("uid", "==", state.user.uid)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(i => !i.settled)
+    .sort((a, b) => playsTime(b.createdAt) - playsTime(a.createdAt));
+}
+
+export async function settleInvestment(inv) {
+  const current = await gachaPlaysLast12h();
+  const { ratio, payout } = investmentPayout(inv.amount, inv.kind, inv.baseline, current);
+  const invRef = doc(db, "investments", inv.id);
+  const done = await runTransaction(db, async tx => {
+    const snap = await tx.get(invRef);
+    if (!snap.exists() || snap.data().settled) return false;
+    const uRef = userRef();
+    const u = (await tx.get(uRef)).data() || {};
+    tx.update(uRef, { tickets: (u.tickets ?? 0) + payout });
+    tx.update(invRef, { settled: true, payout, ratio, currentAtSettle: current, settledAt: serverTimestamp() });
+    return true;
+  });
+  if (!done) throw new Error("すでに精算済みです");
+  if (state.profile) { state.profile.tickets = (state.profile.tickets ?? 0) + payout; emit(); }
+  return { ratio, payout, current };
 }
 
 /* ---------- アカウント ---------- */

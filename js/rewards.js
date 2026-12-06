@@ -11,6 +11,53 @@ export function periodKeys(now = new Date()) {
   return { day, week: monday.toISOString().slice(0, 10), month: day.slice(0, 7) };
 }
 
+/* ---------- 月別スコア ---------- */
+
+// スコア delta を受けたときの monthlyScore / monthlyKey のパッチ。
+// monthlyKey が当月でなければ当月のスコアとして数え直す（精算はログイン時に別途行う）
+export function monthlyPatch(profile, delta, now = new Date()) {
+  const month = periodKeys(now).month;
+  const base = profile?.monthlyKey === month ? count(profile.monthlyScore) : 0;
+  return { monthlyScore: base + (Number(delta) || 0), monthlyKey: month };
+}
+export const monthlyFields = (profile, now = new Date()) => monthlyPatch(profile, 0, now);
+
+// 前月以前の monthlyKey を持つ場合の精算計画（二重防止は monthlySettledFor で判定）。
+// snapshotTop: monthlyRankings/<前月> の上位10位 [{uid, score}]（無ければ null）
+export function monthlySettlement(profile, snapshotTop, now = new Date()) {
+  const current = periodKeys(now).month;
+  const prevKey = profile?.monthlyKey || null;
+  if (!prevKey || prevKey >= current) return null; // 当月（または未来）なら精算なし
+  const prevScore = count(profile?.monthlyScore);
+  const already = profile?.monthlySettledFor === prevKey;
+  let rank = null, rankTickets = 0;
+  if (!already && Array.isArray(snapshotTop)) {
+    const idx = snapshotTop.findIndex(e => e.uid === profile?.uid || e.uid === profile?.id);
+    if (idx >= 0) {
+      rank = idx + 1;
+      rankTickets = rank === 1 ? 50 : rank === 2 ? 30 : rank === 3 ? 10 : 1; // 4〜10位は各1枚
+    }
+  }
+  const convTickets = already ? 0 : Math.floor(prevScore / 10000); // 10000点 = 1枚（切り捨て）
+  return {
+    prevKey, prevScore, rank, rankTickets, convTickets,
+    totalTickets: convTickets + rankTickets,
+    patch: {
+      monthlyScore: 0, monthlyKey: current, monthlySettledFor: prevKey,
+      tickets: count(profile?.tickets) + convTickets + rankTickets
+    }
+  };
+}
+
+// ランキング用スナップショット：対象月の monthlyKey を持つユーザーから上位10位
+export function monthlyTop10(users, monthKey) {
+  return users
+    .filter(u => u.monthlyKey === monthKey)
+    .map(u => ({ uid: u.id || u.uid, nickname: u.nickname || "プレイヤー", score: count(u.monthlyScore) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+}
+
 /* ---------- ミッション ---------- */
 
 // stat: clears（クリア回数）／correct（正解数）／battles（対戦回数）／perfect（全問正解の回数）
@@ -36,7 +83,7 @@ export const isClear = (correct, total) => total > 0 && correct / total >= CLEAR
 
 /* ---------- マンスリーマップ ---------- */
 
-export const MAP_SIZE = 5000;
+export const MAP_SIZE = 1000;
 export const REWARD_INTERVAL = 5;
 export const GOAL_TICKETS = 10;
 export const GOAL_FALLBACK_SCORE = 5000; // 未所持のアイテムがないときの代わり
@@ -111,7 +158,8 @@ export function applyClaim(profile, scope, id, now = new Date()) {
     patch: {
       missions,
       tickets: count(profile.tickets) + (mission.reward.tickets || 0),
-      score: count(profile.score) + (mission.reward.score || 0)
+      score: count(profile.score) + (mission.reward.score || 0),
+      ...monthlyPatch(profile, mission.reward.score || 0, now)
     }
   };
 }
@@ -133,7 +181,8 @@ export function applyDailyCompensation(profile, now = new Date()) {
     patch: {
       missions,
       tickets: count(profile.tickets) + tickets,
-      score: count(profile.score) + score
+      score: count(profile.score) + score,
+      ...monthlyPatch(profile, score, now)
     }
   };
 }
@@ -186,7 +235,7 @@ export function applyGrant(profile, grant, items = [], now = new Date(), random 
       }
       return {
         reward: { tickets, score },
-        patch: { ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score },
+         patch: { ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score, ...monthlyPatch(profile, score, now) },
         itemId
       };
     }
@@ -196,7 +245,7 @@ export function applyGrant(profile, grant, items = [], now = new Date(), random 
     }
     return {
       reward: { tickets, score },
-      patch: { tickets: count(profile.tickets) + tickets, score: count(profile.score) + score }
+      patch: { tickets: count(profile.tickets) + tickets, score: count(profile.score) + score, ...monthlyPatch(profile, score, now) }
     };
   }
 
@@ -228,7 +277,7 @@ export function applyGrant(profile, grant, items = [], now = new Date(), random 
     }
     return {
       reward: { tickets, score },
-      patch: { missions, map, ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score },
+      patch: { missions, map, ownedItems: owned, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score, ...monthlyPatch(profile, score, now) },
       itemId
     };
   }
@@ -252,7 +301,7 @@ export function applyGrant(profile, grant, items = [], now = new Date(), random 
   }
   return {
     reward: { tickets, score },
-    patch: { missions, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score }
+    patch: { missions, tickets: count(profile.tickets) + tickets, score: count(profile.score) + score, ...monthlyPatch(profile, score, now) }
   };
 }
 
@@ -301,6 +350,7 @@ export function applyPlay(profile, { mode, correct, total, seconds }, items, now
       missions, map,
       tickets: count(profile.tickets) + tickets,
       score: count(profile.score) + score,
+      ...monthlyPatch(profile, score, now),
       ownedItems: owned
     },
     result: { ...detail, steps: to - from, from, to, squares, goal, tickets, score }

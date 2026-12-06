@@ -1,7 +1,7 @@
 // 起動、画面の切り替え（#/home などのURL）、ログイン状態の監視
 import { auth, onAuthStateChanged } from "./firebase.js";
 import { state, subscribe, emit, isAdmin } from "./state.js";
-import { ensureProfile, loadMaster, grantMilestones, applyCompensation, applyGrants, unseenNotices, markNoticesSeen } from "./data.js";
+import { ensureProfile, loadMaster, grantMilestones, applyCompensation, applyGrants, unseenNotices, markNoticesSeen, settleMonthlyIfNeeded } from "./data.js";
 import { applyTheme, resetTheme } from "./theme.js";
 import { $, $$, icon, fmt, toast, confirmDialog, noticeDialog } from "./ui.js";
 import authView, { takePendingNickname } from "./views/auth.js";
@@ -19,7 +19,7 @@ import trainingView from "./views/training.js";
 
 const ROUTES = {
   home: { view: homeView, label: "ホーム" },
-  gacha: { view: gachaView, label: "ガチャ" },
+  gacha: { view: gachaView, label: "チケット" },
   reward: { view: rewardView, label: "報酬" },
   ranking: { view: rankingView, label: "ランキング" },
   words: { view: wordsView, label: "単語帳" },
@@ -91,7 +91,7 @@ function refreshChrome() {
     badge.hidden = !count;
     badge.textContent = count > 99 ? "99+" : count;
   });
-  $("#top-ticket-link").hidden = current?.name === "gacha"; // ガチャ画面は本文に枚数がある
+  $("#top-ticket-link").hidden = current?.name === "gacha"; // チケット画面は本文に枚数がある
   $("#top-tickets").textContent = fmt(state.profile?.tickets);
 }
 
@@ -165,6 +165,16 @@ onAuthStateChanged(auth, async user => {
         ...grantTotal.itemIds.map(id => state.items.find(i => i.id === id)?.name || "").filter(Boolean)
       ].filter(Boolean);
       if (parts.length) toast(`配布を受け取りました：${parts.join("、")}`);
+    }
+    // 月別スコアの精算（前月分）。結果があればモーダルで知らせる
+    const settled = await settleMonthlyIfNeeded().catch(() => null);
+    if (settled && (settled.prevScore > 0 || settled.totalTickets > 0)) {
+      const parts = [
+        `${settled.prevKey}の月別スコア ${settled.prevScore.toLocaleString("ja-JP")}pt`,
+        settled.convTickets ? `スコア換算でチケット${settled.convTickets}枚` : "",
+        settled.rank ? `月別ランキング${settled.rank}位でチケット${settled.rankTickets}枚` : ""
+      ].filter(Boolean).join("、");
+      await noticeDialog([{ id: "monthly-settlement", title: "月別スコアの精算", body: `${parts}。合計チケット${settled.totalTickets}枚を受け取りました。`, createdAt: null }]);
     }
     // 未読のお知らせがあればダイアログで表示し、閉じたら既読にする
     const unseen = unseenNotices();

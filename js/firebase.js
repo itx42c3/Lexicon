@@ -11,7 +11,7 @@ export {
 
 export {
   doc, getDoc, setDoc, updateDoc, collection, increment, arrayUnion, runTransaction,
-  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp
+  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, where
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {

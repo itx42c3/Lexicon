@@ -73,20 +73,72 @@ export function specialThemeForEvent(ev, items) {
   return items.find(i => i.id === ev.specialThemeId && i.limitedOnly) || null;
 }
 
-// 限定ガチャは1%で特別テーマ。残りは通常プールから重み付き抽選
-export function drawGachaItem(items, event) {
-  if (event && Math.random() < 0.01) {
-    const designated = specialThemeForEvent(event, items);
-    if (designated) return { item: designated, special: true };
-    const specials = items.filter(i => i.limitedOnly);
-    if (specials.length) return { item: specials[Math.floor(Math.random() * specials.length)], special: true };
+// ガチャ排出対象：行動報酬（rewardOnly）と管理者専用（adminOnly）以外すべて。
+// 限定テーマ（limitedOnly）も含める。これにより存在する全てのURが候補に入る
+export const gachaPool = items => items.filter(i => !i.rewardOnly && !i.adminOnly);
+export const urPool = items => gachaPool(items).filter(i => titleRarityOf(i) === "UR");
+export const UR_TOTAL_RATE = 0.01;   // UR全体で合計1%
+export const PICKUP_RATE = 0.005;    // ピックアップ指定URは0.5%
+
+// 各アイテムの排出確率（0〜1）を返す Map。UR合計=1%、ピックアップ=0.5%（指定時）、
+// 残りはUR以外の既存の重み配分を 99% に比例調整する
+export function gachaOdds(items, event = null) {
+  const odds = new Map();
+  const pool = gachaPool(items);
+  const urs = pool.filter(i => titleRarityOf(i) === "UR");
+  const others = pool.filter(i => titleRarityOf(i) !== "UR");
+  const pickup = event ? specialThemeForEvent(event, items) : null;
+  const pickupIsUr = pickup && urs.some(i => i.id === pickup.id);
+  if (urs.length) {
+    if (pickupIsUr) {
+      odds.set(pickup.id, PICKUP_RATE);
+      const rest = urs.filter(i => i.id !== pickup.id);
+      for (const u of rest) odds.set(u.id, (UR_TOTAL_RATE - PICKUP_RATE) / rest.length);
+      if (!rest.length) odds.set(pickup.id, UR_TOTAL_RATE);
+    } else {
+      for (const u of urs) odds.set(u.id, UR_TOTAL_RATE / urs.length);
+      if (pickup && !odds.has(pickup.id)) odds.set(pickup.id, 0); // URでない指定は特別枠なし
+    }
   }
-  const pool = normalPool(items);
+  const nonUrRate = urs.length ? 1 - UR_TOTAL_RATE : 1;
+  const totalWeight = others.reduce((s, i) => s + drawWeightOf(i), 0);
+  for (const i of others) odds.set(i.id, totalWeight ? nonUrRate * drawWeightOf(i) / totalWeight : 0);
+  return odds;
+}
+
+// UR全体1%（ピックアップ指定があればそのURが0.5%、残り0.5%を他の全URで均等）、
+// それ以外は既存の重み配分を比例調整して抽選する
+export function drawGachaItem(items, event, random = Math.random) {
+  const pool = gachaPool(items);
   if (!pool.length) return { item: null, special: false };
-  let roll = Math.random() * pool.reduce((s, i) => s + drawWeightOf(i), 0);
+  const odds = gachaOdds(items, event);
+  let roll = random();
   for (const item of pool) {
-    roll -= drawWeightOf(item);
-    if (roll < 0) return { item, special: false };
+    roll -= odds.get(item.id) || 0;
+    if (roll < 0) return { item, special: !!item.limitedOnly };
   }
-  return { item: pool[pool.length - 1], special: false };
+  const last = pool[pool.length - 1];
+  return { item: last, special: !!last.limitedOnly };
+}
+
+/* ---------- チケット投資 ---------- */
+
+export const INVEST_KINDS = {
+  normal: "通常",
+  double: "倍率2倍",
+  inverse: "逆変動"
+};
+// baseline: 投資時点の直近12時間の全ユーザーのガチャプレイ総数
+// current: 精算時点の同総数。ratio = current / baseline（baseline=0 のとき 1）
+export function investmentRatio(baseline, current) {
+  const b = Number(baseline) || 0;
+  return b > 0 ? (Number(current) || 0) / b : 1;
+}
+export function investmentPayout(amount, kind, baseline, current) {
+  const ratio = investmentRatio(baseline, current);
+  const a = Math.max(0, Math.floor(Number(amount) || 0));
+  const factor = kind === "double" ? 1 + (ratio - 1) * 2
+    : kind === "inverse" ? 2 - ratio
+    : ratio;
+  return { ratio, payout: Math.max(0, Math.floor(a * factor)) };
 }
