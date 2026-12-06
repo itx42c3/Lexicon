@@ -160,7 +160,6 @@ function update(root) {
       <div><dt>累計スコア</dt><dd>${fmt(p.score)}</dd></div>
       <div><dt>今月のスコア</dt><dd>${fmt(p.monthlyScore)}</dd></div>
       <div><dt>クリア</dt><dd>${fmt(p.clears)}</dd></div>
-      <div><dt>アイテム</dt><dd>${owned.size}</dd></div>
     </dl>`;
 
   // 持っているものだけを、テーマ・称号それぞれレア度が高い順→名前の五十音順で表示する

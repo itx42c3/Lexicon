@@ -42,7 +42,7 @@ function mount(root) {
       <div class="segment wrap" role="group" aria-label="問題数">
         ${COUNTS.map(([v, l]) => `<button type="button" data-seg="count" data-value="${v}" data-action="count">${l}</button>`).join("")}
       </div>
-      <button class="btn btn-block" data-action="system" id="home-system">このフォルダで始める</button>
+      <button class="btn btn-block" data-action="system" id="home-system">フォルダを読み込む</button>
     </section>`;
 
   let count = prefs.get("count", "5");
@@ -56,15 +56,18 @@ function mount(root) {
     count: el => { count = el.dataset.value; prefs.set("count", count); setSegment(root, "count", count); },
     // システム英単語はホーム表示では読まず、開始ボタンが押されたときに初めて読む。
     // 読み込んだ直後はフォルダ一覧を表示し、フォルダを選んでもう一度押すと出題する。
-    system: async el => {
+    system: async () => {
       if (state.systemLoaded) return startGame({ mode: "system", folderId: folder.value, count });
       systemLoading = true;
-      el.disabled = true;
-      el.textContent = "読み込み中…";
-      await loadSystemWords();
-      systemLoading = false;
-      el.textContent = "このフォルダで始める";
-      update(root);
+      update(root); // ボタンの表示は update() が状態から決める
+      try {
+        await loadSystemWords();
+      } catch (err) {
+        toast(`フォルダを読み込めませんでした：${err.message}`, "error");
+      } finally {
+        systemLoading = false; // 失敗してもボタンが押せないままにならないようにする
+        update(root);
+      }
       if (state.folders.some(f => folderWords(f.id).length)) toast("フォルダを読み込みました。フォルダを選んで始めてください。");
     }
   });
@@ -80,7 +83,6 @@ function update(root) {
       <div><dt>累計スコア</dt><dd>${fmt(p.score)}</dd></div>
       <div><dt>今月のスコア</dt><dd>${fmt(p.monthlyScore)}</dd></div>
       <div><dt>クリア</dt><dd>${fmt(p.clears)}</dd></div>
-      <div><dt>対戦</dt><dd>${fmt(p.battles)}</dd></div>
     </dl>`;
 
   const hasWords = state.words.some(w => w.en && w.ja);
@@ -97,11 +99,13 @@ function update(root) {
   const playable = state.folders.map(f => ({ ...f, n: folderWords(f.id).length })).filter(f => f.n > 0);
   select.innerHTML = playable.length
     ? playable.map(f => `<option value="${esc(f.id)}">${esc(f.name || "無題フォルダ")}（${f.n}語）</option>`).join("")
-    : `<option value="">${systemLoading ? "読み込み中…" : state.systemLoaded ? "遊べるフォルダはまだありません" : "「このフォルダで始める」を押すと読み込みます"}</option>`;
+    : `<option value="">${systemLoading ? "読み込み中…" : state.systemLoaded ? "遊べるフォルダはまだありません" : "「フォルダを読み込む」を押すと読み込みます"}</option>`;
   if (playable.some(f => f.id === chosen)) select.value = chosen;
   select.disabled = !playable.length;
-  // 未読み込みのうちは「押すと読み込む」ために有効にしておく
-  $("#home-system", root).disabled = systemLoading || (state.systemLoaded ? !playable.length : !ready);
+  // 未読み込みのうちは「押すと読み込む」ために有効にしておく。何が起きるかをボタンの文言で伝える
+  const start = $("#home-system", root);
+  start.disabled = systemLoading || (state.systemLoaded ? !playable.length : !ready);
+  start.textContent = systemLoading ? "読み込み中…" : state.systemLoaded ? "このフォルダで始める" : "フォルダを読み込む";
 }
 
 export default { mount, update };

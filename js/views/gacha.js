@@ -61,30 +61,30 @@ function renderSection(root) {
   }
   if (section === "invest") {
     body.innerHTML = `
-      <p><button class="link" data-action="section" data-value="select">← チケットの使い道に戻る</button></p>
+      <p class="back-links"><button class="link" data-action="section" data-value="select">← チケットの使い道に戻る</button></p>
       <section class="panel">
         <h2>チケット投資</h2>
         <p class="muted">チケットを投資すると、その時点の「直近12時間の全ユーザーのガチャプレイ総数」が基準（1倍）になります。精算時点の同総数との比率で払い戻しが変わります。いつでも精算できます。</p>
         <p>現在の直近12時間のガチャプレイ総数：<strong id="inv-current">…</strong></p>
         <label class="field">投資する枚数
-          <input id="inv-amount" type="number" min="1" step="1" value="1">
+          <input id="inv-amount" type="number" inputmode="numeric" min="1" step="1" value="1">
         </label>
-        <div class="segment" role="group" aria-label="投資の種類">
-          <label><input type="radio" name="inv-kind" value="normal" checked> 通常（倍率そのまま）</label>
-          <label><input type="radio" name="inv-kind" value="double"> 倍率2倍（変動が2倍）</label>
-          <label><input type="radio" name="inv-kind" value="inverse"> 逆変動（下がると増える）</label>
+        <div class="options" role="radiogroup" aria-label="投資の種類">
+          <label class="option"><input type="radio" name="inv-kind" value="normal" checked><span>通常<small>倍率そのまま</small></span></label>
+          <label class="option"><input type="radio" name="inv-kind" value="double"><span>倍率2倍<small>変動が2倍になる</small></span></label>
+          <label class="option"><input type="radio" name="inv-kind" value="inverse"><span>逆変動<small>プレイ数が下がると増える</small></span></label>
         </div>
         <button class="btn btn-primary btn-big btn-block" data-action="invest">投資する</button>
       </section>
       <section class="panel">
-        <h2>投資中 <button class="btn btn-small" data-action="refreshInvest">更新</button></h2>
+        <div class="panel-head"><h2>投資中</h2><button class="btn btn-small" data-action="refreshInvest">更新</button></div>
         <ul class="rows" id="inv-list"><li class="empty">読み込み中…</li></ul>
       </section>`;
     return;
   }
   // gacha
   body.innerHTML = `
-    <p><button class="link" data-action="section" data-value="select">← チケットの使い道に戻る</button>
+    <p class="back-links"><button class="link" data-action="section" data-value="select">← チケットの使い道に戻る</button>
     <button class="link" data-action="section" data-value="invest">投資へ →</button></p>
     <div id="limited-list"></div>
     <section class="panel">
