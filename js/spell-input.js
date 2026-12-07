@@ -1,6 +1,6 @@
 // スペル問題の入力欄用：予測変換・全角文字を入れさせないための部品
 // - スマホ：ネイティブキーボードを出さず、画面内の QWERTY キーボードで入力する
-// - デスクトップ：全角文字など英単語に使わない文字の入力をその場で弾く
+// - デスクトップ：全角文字など半角英数字・記号以外の文字の入力をその場で弾く
 
 // スマホ判定：細かいポインタ（マウス等）がない端末、またはモバイル端末でタッチがある場合。
 // タッチ対応の Windows ノート等（pointer: fine）では独自キーボードを出さない。
@@ -11,10 +11,11 @@ export function isTouchDevice() {
   return touch && /Mobi|Android|iPhone|iPad|iPod/.test(navigator.userAgent || "");
 }
 
-// 英単語の答えに使える文字だけ残す：半角英字・ハイフン・アポストロフィ・半角空白。
-// 全角英字・かな・漢字・全角空白・数字・記号はすべて落とす。
+// 半角 ASCII の印字可能文字だけ残す（半角英数字・ハイフン・アポストロフィ・空白・記号）。
+// 全角英字・かな・漢字・全角空白・絵文字はすべて落とす。
+// typographic アポストロフィ（’‘）は半角の ' に直して残す。
 export const sanitizeSpellText = value =>
-  String(value ?? "").replace(/[^A-Za-z' -]/g, "");
+  String(value ?? "").replace(/[’‘]/g, "'").replace(/[^\x20-\x7E]/g, "");
 
 // 入力欄に「全角禁止」のガードを付ける（デスクトップ想定。スマホの独自キーボード経由の入力にも無害）。
 // beforeinput で弾けるものは弾き、貼り付け・IME確定などで入ったものは input 時に除去する。
@@ -39,7 +40,7 @@ export function attachSpellGuard(input) {
     const removedBefore = pos => {
       let n = 0;
       for (let i = 0; i < Math.min(pos, input.value.length); i++) {
-        if (/[^A-Za-z' -]/.test(input.value[i])) n++;
+        if (sanitizeSpellText(input.value[i]) === "") n++;
       }
       return n;
     };
@@ -51,23 +52,26 @@ export function attachSpellGuard(input) {
   input.addEventListener("compositionend", clean);
 }
 
-const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
-
-// スマホ用 QWERTY キーボードを作る。input は readonly にしてある前提で、
-// タップした文字をカーソル位置に挿入する（予測変換・IME は一切通らない）。
-// 小文字のみ：答えの判定は大文字小文字を区別しないため。
+// iOS キーボード風の配置：
+// 英字：qwertyuiop / asdfghjkl（字下げ） / ⇧ zxcvbnm ⌫ / 123 space ⏎
+// 数字：1234567890 / -/:;()$&@"（字下げ） / .,?!' ⌫ / ABC space ⏎
+// ⇧は1文字だけ大文字にする（答えの判定は大文字小文字を区別しない）。⏎は解答する。
 export function createSpellKeyboard(input) {
   const kbd = document.createElement("div");
   kbd.className = "spell-kbd";
   kbd.setAttribute("aria-label", "英字キーボード");
+  let layout = "letters"; // "letters" | "numbers"
+  let shift = false;
 
   const insert = text => {
+    if (shift && /^[a-z]$/.test(text)) { text = text.toUpperCase(); shift = false; }
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
     input.value = input.value.slice(0, start) + text + input.value.slice(end);
     const pos = start + text.length;
     try { input.setSelectionRange(pos, pos); } catch { /* 対応外では無視 */ }
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    render();
     input.focus({ preventScroll: true });
   };
   const backspace = () => {
@@ -83,43 +87,58 @@ export function createSpellKeyboard(input) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.focus({ preventScroll: true });
   };
+  const submit = () => { input.form?.requestSubmit?.(); };
 
-  const makeKey = (label, text, { wide = false, ariaLabel = null } = {}) => {
+  const makeKey = (label, onClick, { wide = false, func = false, active = false, ariaLabel = null } = {}) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `spell-key${wide ? " spell-key-wide" : ""}`;
+    b.className = `spell-key${wide ? " spell-key-wide" : ""}${func ? " spell-key-func" : ""}${active ? " is-active" : ""}`;
     b.textContent = label;
     if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
+    if (active) b.setAttribute("aria-pressed", "true");
     // ボタンのタップで入力欄のフォーカスが外れないようにする
     b.addEventListener("pointerdown", e => e.preventDefault());
     b.addEventListener("mousedown", e => e.preventDefault());
-    b.addEventListener("click", () => insert(text));
+    b.addEventListener("click", onClick);
     return b;
   };
-
-  for (const row of ROWS) {
+  const row = (keys, { indented = false } = {}) => {
     const rowEl = document.createElement("div");
-    rowEl.className = "spell-kbd-row";
-    for (const ch of row) rowEl.appendChild(makeKey(ch, ch));
-    if (row === "zxcvbnm") {
-      const bs = document.createElement("button");
-      bs.type = "button";
-      bs.className = "spell-key spell-key-wide";
-      bs.textContent = "⌫";
-      bs.setAttribute("aria-label", "1文字消す");
-      bs.addEventListener("pointerdown", e => e.preventDefault());
-      bs.addEventListener("mousedown", e => e.preventDefault());
-      bs.addEventListener("click", backspace);
-      rowEl.appendChild(bs);
+    rowEl.className = `spell-kbd-row${indented ? " spell-kbd-row-indented" : ""}`;
+    for (const k of keys) rowEl.appendChild(k);
+    return rowEl;
+  };
+
+  function render() {
+    kbd.replaceChildren();
+    kbd.setAttribute("aria-label", layout === "letters" ? "英字キーボード" : "数字キーボード");
+    if (layout === "letters") {
+      kbd.appendChild(row("qwertyuiop".split("").map(ch => makeKey(ch, () => insert(ch)))));
+      kbd.appendChild(row("asdfghjkl".split("").map(ch => makeKey(ch, () => insert(ch))), { indented: true }));
+      const row3 = [makeKey("⇧", () => { shift = !shift; render(); }, { func: true, active: shift, ariaLabel: "シフト" })];
+      for (const ch of "zxcvbnm") row3.push(makeKey(ch, () => insert(ch)));
+      row3.push(makeKey("⌫", backspace, { func: true, ariaLabel: "1文字消す" }));
+      kbd.appendChild(row(row3));
+      kbd.appendChild(row([
+        makeKey("123", () => { layout = "numbers"; shift = false; render(); }, { func: true, ariaLabel: "数字キーボードに切り替え" }),
+        makeKey("", () => insert(" "), { wide: true, ariaLabel: "空白" }),
+        makeKey("⏎", submit, { func: true, ariaLabel: "解答する" }),
+      ]));
+    } else {
+      kbd.appendChild(row("1234567890".split("").map(ch => makeKey(ch, () => insert(ch)))));
+      kbd.appendChild(row("-/:;()$&@\"".split("").map(ch => makeKey(ch, () => insert(ch))), { indented: true }));
+      const row3 = [];
+      for (const ch of ".,?!'") row3.push(makeKey(ch, () => insert(ch)));
+      row3.push(makeKey("⌫", backspace, { func: true, ariaLabel: "1文字消す" }));
+      kbd.appendChild(row(row3));
+      kbd.appendChild(row([
+        makeKey("ABC", () => { layout = "letters"; render(); }, { func: true, ariaLabel: "英字キーボードに切り替え" }),
+        makeKey("", () => insert(" "), { wide: true, ariaLabel: "空白" }),
+        makeKey("⏎", submit, { func: true, ariaLabel: "解答する" }),
+      ]));
     }
-    kbd.appendChild(rowEl);
   }
-  // 下段：ハイフン・アポストロフィ・空白（next-door / X chromosome のような単語用）
-  const bottom = document.createElement("div");
-  bottom.className = "spell-kbd-row";
-  bottom.appendChild(makeKey("-", "-", { wide: true, ariaLabel: "ハイフン" }));
-  bottom.appendChild(makeKey("'", "'", { wide: true, ariaLabel: "アポストロフィ" }));
-  bottom.appendChild(makeKey("space", " ", { wide: true, ariaLabel: "空白" }));
-  kbd.appendChild(bottom);
+
+  render();
   return kbd;
 }
