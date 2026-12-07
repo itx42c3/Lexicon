@@ -127,7 +127,7 @@
 /* オーロラ：光の帯がゆらぐ */
 .fx-ribbon {
   left: -30%; width: 160%; height: 34vh; top: calc(var(--i) * 22vh - 8vh); border-radius: 50%;
-  background: linear-gradient(90deg, transparent, #34d399 25%, #22d3ee 50%, #a855f7 75%, transparent);
+  background: linear-gradient(90deg, transparent, var(--fx1, #34d399) 25%, var(--fx2, #22d3ee) 50%, var(--fx3, #a855f7) 75%, transparent);
   filter: blur(34px); opacity: .38; animation: ribbon calc(9s + var(--r) * 7s) ease-in-out calc(var(--x) * -9s) infinite alternate;
 }
 @keyframes ribbon {
@@ -136,13 +136,13 @@
 }
 .fx-star {
   left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: calc(1px + var(--r) * 2.5px); height: calc(1px + var(--r) * 2.5px);
-  border-radius: 50%; background: #fff; box-shadow: 0 0 6px #c4b5fd;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 6px var(--fx3, #c4b5fd);
   animation: twinkle calc(1.2s + var(--r) * 2.6s) ease-in-out calc(var(--x) * -3s) infinite alternate;
 }
 /* 銀河：星雲が回り、流れ星が走る */
 .fx-nebula {
   left: 50%; top: 50%; width: 150vmax; height: 150vmax; translate: -50% -50%; border-radius: 50%; opacity: .3; filter: blur(30px);
-  background: conic-gradient(transparent, #6d28d9, transparent 30%, #be185d, transparent 60%, #1d4ed8, transparent 90%);
+  background: conic-gradient(transparent, var(--n1, #6d28d9), transparent 30%, var(--n2, #be185d), transparent 60%, var(--n3, #1d4ed8), transparent 90%);
   animation: spin 60s linear infinite;
 }
 .fx-meteor {
@@ -159,13 +159,13 @@
 /* 黄金：後光が回り、金の粒が舞い上がる */
 .fx-ray {
   left: 50%; top: 18%; width: 180vmax; height: 180vmax; translate: -50% -50%;
-  background: repeating-conic-gradient(rgba(245, 158, 11, .3) 0 7deg, transparent 7deg 20deg);
+  background: repeating-conic-gradient(var(--ray, rgba(245, 158, 11, .3)) 0 7deg, transparent 7deg 20deg);
   -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 55%); mask-image: radial-gradient(circle, #000 0%, transparent 55%);
   animation: spin 45s linear infinite;
 }
 .fx-spark {
   left: calc(var(--x) * 100%); bottom: -20px; width: calc(5px + var(--r) * 9px); height: calc(5px + var(--r) * 9px);
-  background: linear-gradient(135deg, #fffbeb, #f59e0b 60%, #b45309);
+  background: linear-gradient(135deg, var(--sp1, #fffbeb), var(--sp2, #f59e0b) 60%, var(--sp3, #b45309));
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   animation: rise calc(6s + var(--r) * 8s) linear calc(var(--y) * -14s) infinite;
 }
@@ -181,3 +181,105 @@
 .plate-galaxy > span::after { content: "✦"; color: #fbcfe8; }
 .plate-royale-gold > span::after { content: "♛"; color: #92400e; }
 .who .name-band.plate { padding: 9px 22px; border-width: 3px; border-radius: 12px; font-size: 21px; font-weight: 800; }
+
+/* ---------- URテーマ追加分：ネームプレート（色は変数で指定） ---------- */
+.name-band.plate-x {
+  color: var(--pl-fg, #fff); text-shadow: var(--pl-ts, 0 1px 3px rgba(0, 0, 0, .55)); box-shadow: 0 0 14px var(--pl-glow, #a78bfa);
+  background-image: linear-gradient(var(--pl-in1, #1e1b4b), var(--pl-in2, #312e81)), linear-gradient(90deg, var(--pl-edge, #a78bfa, #fff, #a78bfa));
+  background-origin: border-box; background-clip: padding-box, border-box;
+}
+.plate-x::before, .plate-x > span::after { content: var(--pl-icon, "✦"); color: var(--pl-ic, currentColor); }
+.plate-sakura { --pl-fg: #500724; --pl-ts: 0 1px 0 rgba(255, 255, 255, .8); --pl-glow: rgba(244, 114, 182, .8); --pl-in1: #fff1f7; --pl-in2: #fbcfe8; --pl-edge: #f9a8d4, #ec4899, #fff, #f472b6, #f9a8d4; --pl-icon: "❀"; --pl-ic: #db2777; }
+.plate-deep-sea { --pl-fg: #e0f2fe; --pl-glow: rgba(14, 165, 233, .8); --pl-in1: #04142b; --pl-in2: #0b3a5c; --pl-edge: #0ea5e9, #22d3ee, #1d4ed8, #67e8f9, #0ea5e9; --pl-icon: "≋"; --pl-ic: #67e8f9; }
+.plate-momiji { --pl-fg: #431407; --pl-ts: 0 1px 0 rgba(255, 255, 255, .7); --pl-glow: rgba(234, 88, 12, .8); --pl-in1: #fff7ed; --pl-in2: #fdba74; --pl-edge: #dc2626, #f97316, #fbbf24, #b91c1c, #dc2626; --pl-icon: "🍁"; }
+.plate-snowfield { --pl-fg: #082f49; --pl-ts: 0 1px 0 rgba(255, 255, 255, .9); --pl-glow: rgba(56, 189, 248, .85); --pl-in1: #ffffff; --pl-in2: #bae6fd; --pl-edge: #38bdf8, #e0f2fe, #7dd3fc, #fff, #38bdf8; --pl-icon: "❄"; --pl-ic: #0284c7; }
+.plate-stardust { --pl-fg: #f5f3ff; --pl-glow: rgba(251, 191, 36, .8); --pl-in1: #150a2e; --pl-in2: #2a1b52; --pl-edge: #fbbf24, #c4b5fd, #f472b6, #fde68a, #fbbf24; --pl-icon: "★"; --pl-ic: #fde68a; }
+.plate-theme_obsidian { --pl-fg: #f4f4f5; --pl-glow: rgba(201, 162, 39, .8); --pl-in1: #0b0b10; --pl-in2: #22222e; --pl-edge: #c9a227, #fff2b3, #7a5f0a, #e9d27a, #c9a227; --pl-icon: "◆"; --pl-ic: #e9d27a; }
+.plate-theme_midnight_rose { --pl-fg: #ffe4e6; --pl-glow: rgba(225, 29, 72, .85); --pl-in1: #2a0d18; --pl-in2: #4a1226; --pl-edge: #e11d48, #fb7185, #881337, #f43f5e, #e11d48; --pl-icon: "❧"; --pl-ic: #fb7185; }
+.plate-theme_royal_sapphire { --pl-fg: #eaf2ff; --pl-glow: rgba(212, 175, 55, .75); --pl-in1: #0a1635; --pl-in2: #16295a; --pl-edge: #d4af37, #60a5fa, #fde68a, #1d4ed8, #d4af37; --pl-icon: "◈"; --pl-ic: #fde68a; }
+.plate-theme_emerald_palace { --pl-fg: #e6fff3; --pl-glow: rgba(52, 211, 153, .8); --pl-in1: #06251a; --pl-in2: #0d3a29; --pl-edge: #c9a227, #34d399, #fde68a, #059669, #c9a227; --pl-icon: "♦"; --pl-ic: #6ee7b7; }
+.plate-theme_amethyst_night { --pl-fg: #f3e8ff; --pl-glow: rgba(168, 85, 247, .85); --pl-in1: #22103f; --pl-in2: #3b1d6e; --pl-edge: #a855f7, #e9d5ff, #7e22ce, #d8b4fe, #a855f7; --pl-icon: "❖"; --pl-ic: #e9d5ff; }
+.plate-theme_black_pearl { --pl-fg: #f5f5f4; --pl-glow: rgba(203, 213, 225, .75); --pl-in1: #101014; --pl-in2: #2a2a33; --pl-edge: #cbd5e1, #fff, #8e9aaf, #e2e8f0, #cbd5e1; --pl-icon: "◉"; --pl-ic: #e2e8f0; }
+.plate-theme_solar_eclipse { --pl-fg: #fefce8; --pl-glow: rgba(245, 158, 11, .9); --pl-in1: #0a0a08; --pl-in2: #26261c; --pl-edge: #f59e0b, #fff7cc, #b45309, #fbbf24, #f59e0b; --pl-icon: "◐"; --pl-ic: #fbbf24; }
+.plate-theme_dragon_jade { --pl-fg: #e7fff2; --pl-glow: rgba(224, 182, 79, .8); --pl-in1: #062e20; --pl-in2: #0a4230; --pl-edge: #e0b64f, #34d399, #fde68a, #16a34a, #e0b64f; --pl-icon: "龍"; --pl-ic: #e0b64f; }
+.plate-theme_velvet_wine { --pl-fg: #ffeef5; --pl-glow: rgba(190, 24, 93, .85); --pl-in1: #33091a; --pl-in2: #5a1233; --pl-edge: #be185d, #f9a8d4, #831843, #ec4899, #be185d; --pl-icon: "❥"; --pl-ic: #f9a8d4; }
+.plate-theme_polar_light { --pl-fg: #ecfeff; --pl-glow: rgba(52, 211, 153, .85); --pl-in1: #082533; --pl-in2: #0d3a4a; --pl-edge: #34d399, #22d3ee, #a78bfa, #34d399; --pl-icon: "✺"; --pl-ic: #6ee7b7; }
+.plate-theme_el_dorado { --pl-fg: #241a02; --pl-ts: 0 1px 0 rgba(255, 255, 255, .7); --pl-glow: rgba(245, 179, 1, .9); --pl-in1: #fff0b3; --pl-in2: #f5b301; --pl-edge: #92600a, #fff3b0, #b45309, #ffe08a, #92600a; --pl-icon: "✪"; --pl-ic: #92600a; }
+.plate-theme_moonlit_silver { --pl-fg: #101828; --pl-ts: 0 1px 0 rgba(255, 255, 255, .8); --pl-glow: rgba(192, 203, 232, .9); --pl-in1: #f1f5ff; --pl-in2: #c0cbe8; --pl-edge: #3a4f7d, #fff, #8aa0cf, #e6ecff, #3a4f7d; --pl-icon: "☾"; --pl-ic: #3a4f7d; }
+
+/* ---------- URテーマ追加分：背景アニメーション ---------- */
+/* 花びら・落ち葉：ひらひら舞い落ちる */
+.fx-petal, .fx-leaf {
+  left: calc(var(--x) * 100%); top: -30px; opacity: 0;
+  animation: drift calc(10s + var(--r) * 10s) linear calc(var(--y) * -20s) infinite;
+}
+.fx-petal {
+  width: calc(9px + var(--r) * 9px); height: calc(6px + var(--r) * 6px); border-radius: 150% 0 150% 0;
+  background: linear-gradient(135deg, var(--pt1, #fbcfe8), var(--pt2, #ec4899));
+}
+.fx-leaf {
+  width: calc(14px + var(--r) * 12px); height: calc(14px + var(--r) * 12px);
+  background: linear-gradient(135deg, var(--lf1, #dc2626), var(--lf2, #f59e0b));
+  clip-path: polygon(50% 0, 60% 25%, 85% 10%, 75% 40%, 100% 45%, 78% 62%, 88% 90%, 55% 78%, 50% 100%, 45% 78%, 12% 90%, 22% 62%, 0 45%, 25% 40%, 15% 10%, 40% 25%);
+}
+@keyframes drift {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  8%, 85% { opacity: .85; }
+  50% { transform: translate(calc((var(--r) - .5) * 24vw), 55vh) rotate(380deg); }
+  100% { transform: translate(calc((var(--x) - .5) * -30vw), 108vh) rotate(760deg); opacity: 0; }
+}
+/* 雪：ゆっくり降る */
+.fx-snow {
+  left: calc(var(--x) * 100%); top: -12px; width: calc(3px + var(--r) * 6px); height: calc(3px + var(--r) * 6px); border-radius: 50%; opacity: 0;
+  background: #fff; box-shadow: 0 0 0 1px #bae6fd, 0 0 8px #7dd3fc;
+  animation: snow calc(8s + var(--r) * 10s) linear calc(var(--y) * -18s) infinite;
+}
+@keyframes snow {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8%, 90% { opacity: .95; }
+  35% { transform: translate(3vw, 38vh); }
+  70% { transform: translate(-3vw, 76vh); }
+  100% { transform: translate(1vw, 106vh); opacity: 0; }
+}
+/* 泡：ゆらゆら昇る */
+.fx-bubble {
+  left: calc(var(--x) * 100%); bottom: -30px; width: calc(6px + var(--r) * 18px); height: calc(6px + var(--r) * 18px); border-radius: 50%; opacity: 0;
+  border: 1px solid var(--bb, rgba(165, 243, 252, .7));
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .55), transparent 55%);
+  animation: bubble calc(8s + var(--r) * 10s) ease-in calc(var(--y) * -18s) infinite;
+}
+@keyframes bubble {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  12% { opacity: .85; }
+  35% { transform: translate(2.5vw, -38vh) scale(.9); }
+  70% { transform: translate(-2.5vw, -76vh) scale(1.05); opacity: .7; }
+  100% { transform: translate(1vw, -108vh) scale(1.1); opacity: 0; }
+}
+/* 宝石・きらめき：その場で光って回る */
+.fx-gem, .fx-glint {
+  left: calc(var(--x) * 100%); top: calc(var(--y) * 100%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  animation: gem calc(2.4s + var(--r) * 3s) ease-in-out calc(var(--x) * -4s) infinite alternate;
+}
+.fx-gem { width: calc(8px + var(--r) * 12px); height: calc(10px + var(--r) * 16px); background: linear-gradient(135deg, var(--gm1, #fff), var(--gm2, #a78bfa)); }
+.fx-glint { width: calc(6px + var(--r) * 8px); height: calc(14px + var(--r) * 22px); background: linear-gradient(#fff, var(--fx3, #fde68a)); }
+@keyframes gem { from { opacity: .1; transform: scale(.5) rotate(-25deg); } to { opacity: 1; transform: scale(1.15) rotate(25deg); } }
+/* 皆既日食：黒い月と、脈打つコロナ */
+.fx-corona {
+  left: 50%; top: 24%; width: min(52vmin, 360px); height: min(52vmin, 360px); translate: -50% -50%; border-radius: 50%; background: #000;
+  box-shadow: 0 0 36px 8px rgba(255, 214, 120, .75), 0 0 110px 40px rgba(245, 158, 11, .4); animation: corona 5s ease-in-out infinite alternate;
+}
+.fx-corona::before {
+  content: ""; position: absolute; inset: -22%; border-radius: 50%; opacity: .55;
+  background: repeating-conic-gradient(rgba(255, 214, 120, .65) 0 3deg, transparent 3deg 14deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 40%, #000 46%, transparent 70%); mask-image: radial-gradient(circle, transparent 40%, #000 46%, transparent 70%);
+  animation: spin 70s linear infinite;
+}
+@keyframes corona { from { filter: brightness(.8); transform: scale(.97); } to { filter: brightness(1.2); transform: scale(1.04); } }
+/* 月銀：やわらかく光る月 */
+.fx-moon {
+  left: 76%; top: 14%; width: min(24vmin, 150px); height: min(24vmin, 150px); border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, #fff 0%, #e6ecff 40%, #aebfe0 100%);
+  box-shadow: 0 0 40px 12px rgba(192, 203, 232, .6), 0 0 120px 50px rgba(138, 160, 207, .3); animation: moon 7s ease-in-out infinite alternate;
+}
+@keyframes moon { from { filter: brightness(.88); transform: translateY(0); } to { filter: brightness(1.12); transform: translateY(8px); } }
