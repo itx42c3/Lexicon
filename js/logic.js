@@ -120,25 +120,3 @@ export function drawGachaItem(items, event, random = Math.random) {
   const last = pool[pool.length - 1];
   return { item: last, special: !!last.limitedOnly };
 }
-
-/* ---------- チケット投資 ---------- */
-
-export const INVEST_KINDS = {
-  normal: "通常",
-  double: "倍率2倍",
-  inverse: "逆変動"
-};
-// baseline: 投資時点の直近72時間に全プレイヤーが獲得したスコアの合計
-// current: 精算時点の同合計。ratio = current / baseline（baseline=0 のとき 1）
-export function investmentRatio(baseline, current) {
-  const b = Number(baseline) || 0;
-  return b > 0 ? (Number(current) || 0) / b : 1;
-}
-export function investmentPayout(amount, kind, baseline, current) {
-  const ratio = investmentRatio(baseline, current);
-  const a = Math.max(0, Math.floor(Number(amount) || 0));
-  const factor = kind === "double" ? 1 + (ratio - 1) * 2
-    : kind === "inverse" ? 2 - ratio
-    : ratio;
-  return { ratio, payout: Math.max(0, Math.floor(a * factor)) };
-}
