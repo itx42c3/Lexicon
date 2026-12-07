@@ -271,6 +271,18 @@ progress::-moz-progress-bar { background: var(--accent); }
 .choice.wrong::after { content: "あなたの解答"; margin-left: auto; color: var(--danger); font-size: 13px; white-space: nowrap; }
 .spell { display: flex; flex-direction: column; gap: 10px; }
 .spell input { font-size: 22px; min-height: 56px; }
+/* スマホ用 QWERTY キーボード（デスクトップでは作られない） */
+.spell-kbd { display: flex; flex-direction: column; gap: 6px; }
+.spell-kbd-row { display: flex; gap: 4px; justify-content: center; }
+.spell-key {
+  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 2px;
+  background: var(--surface-alt); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.spell-key:active { background: var(--surface); border-color: var(--accent); }
+.spell-key-wide { flex: 2 1 0; font-size: 15px; }
 .first { display: inline-block; min-width: 28px; padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--accent-text); text-align: center; font-size: 17px; }
 .feedback { display: flex; flex-direction: column; gap: 10px; }
 .verdict { text-align: center; font-size: 18px; font-weight: 700; animation: verdict-in .18s ease-out; }
