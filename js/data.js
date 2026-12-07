@@ -1,13 +1,12 @@
 // Firestore の読み書きはすべてここ。コレクション名とドキュメントの形は従来のまま。
 import {
   db, doc, getDoc, setDoc, updateDoc, collection, increment, arrayUnion, runTransaction,
-  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, where
+  writeBatch, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp
 } from "./firebase.js";
 import { UI_ITEMS, STARTER_ITEM_IDS } from "../ui-items.js";
 import { state, emit, ownedIds, folderWords } from "./state.js";
 import { DEFAULT_TITLE } from "./logic.js";
 import { applyPlay, applyClaim, applyDailyCompensation, applyGrant, periodKeys, monthlyPatch, monthlySettlement, monthlyTop10 } from "./rewards.js";
-import { investmentPayout } from "./logic.js";
 
 const userRef = () => doc(db, "users", state.user.uid);
 const readAll = async name => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -143,15 +142,8 @@ export async function loadRanking() {
 
 /* ---------- プレイ結果・報酬 ---------- */
 
-// スコア獲得イベントを記録する（投資の倍率計算用）。失敗しても本体の処理には影響させない
-const recordScoreEvent = score => {
-  if (!(Number(score) > 0)) return;
-  addDoc(collection(db, "scoreEvents"), { uid: state.user.uid, score: Math.floor(Number(score)), at: serverTimestamp() }).catch(() => {});
-};
-
 export async function saveClear({ ticket, score }) {
   await updateDoc(userRef(), { tickets: increment(ticket), score: increment(score), monthlyScore: increment(score), clears: increment(1) });
-  recordScoreEvent(score);
 }
 
 export const addBattleRecord = ({ score, correct, total, seconds }) =>
@@ -164,7 +156,6 @@ export const addBattleRecord = ({ score, correct, total, seconds }) =>
 
 export async function addBattleTotals(score) {
   await updateDoc(userRef(), { score: increment(score), monthlyScore: increment(score), battles: increment(1) });
-  recordScoreEvent(score);
 }
 
 // 条件を満たした未所持の行動報酬称号を付与する（一度だけ）
@@ -195,12 +186,8 @@ async function updateProgress(compute) {
     const next = compute(data);
     if (!next) return null;
     tx.update(ref, next.patch);
-    // パッチで score が増えた分（ミッション受取・マップ報酬・補充配布など）を投資用の獲得スコアとして記録する
-    const before = Number(data.score) || 0;
-    const after = typeof next.patch?.score === "number" ? next.patch.score : before;
-    return { ...next, scoreDelta: Math.max(0, after - before) };
+    return next;
   });
-  if (outcome?.scoreDelta > 0) recordScoreEvent(outcome.scoreDelta);
   if (outcome && state.profile && state.user?.uid === uid) {
     Object.assign(state.profile, outcome.patch);
     emit();
@@ -311,11 +298,6 @@ export async function spendTicketsOnDraws(draws) {
     Object.assign(state.profile, saved.profile);
     emit();
   }
-  // 投資の倍率計算用にガチャプレイを記録（旧基準の投資の精算用に残す。失敗してもガチャ結果には影響させない）
-  if (!saved.short) {
-    addDoc(collection(db, "gachaPlays"), { uid: state.user.uid, count, at: serverTimestamp() }).catch(() => {});
-    recordScoreEvent(saved.bonusTotal);
-  }
   return saved;
 }
 
@@ -341,91 +323,6 @@ export async function settleMonthlyIfNeeded() {
   const outcome = await updateProgress(data => monthlySettlement({ ...data, uid }, top));
   if (!outcome) return null;
   return outcome;
-}
-
-/* ---------- チケット投資 ---------- */
-
-const playsTime = v => {
-  if (!v) return 0;
-  if (typeof v.toMillis === "function") return v.toMillis();
-  const ms = new Date(v).getTime();
-  return Number.isFinite(ms) ? ms : 0;
-};
-
-// 全ユーザーのガチャプレイ総数（gachaPlays の count 合計。旧基準の投資の精算用）。
-// 旧投資の baseline は変更前の12時間窓で作られているため、精算の current も12時間窓で揃える
-// （72時間窓にすると比率が最大約6倍に膨らんでしまう）。新規投資には使わない。
-export async function gachaPlaysLast12h(now = Date.now()) {
-  const docs = await readAll("gachaPlays").catch(() => []);
-  const since = now - 12 * 60 * 60 * 1000;
-  return docs.filter(d => playsTime(d.at) >= since).reduce((s, d) => s + (Number(d.count) || 1), 0);
-}
-
-// 直近72時間に全プレイヤーが獲得したスコアの合計（scoreEvents の score 合計）。
-// 境界は at >= now-72h のみ。負の加算は記録しないので合計は 0 以上になる
-export function scoreSumLast72h(docs, now = Date.now()) {
-  const since = now - 72 * 60 * 60 * 1000;
-  return (docs || [])
-    .filter(d => playsTime(d.at) >= since)
-    .reduce((s, d) => s + Math.max(0, Number(d.score) || 0), 0);
-}
-export async function scoreTotalLast72h(now = Date.now()) {
-  const docs = await readAll("scoreEvents").catch(() => []);
-  return scoreSumLast72h(docs, now);
-}
-
-export async function createInvestment({ amount, kind }) {
-  amount = Math.floor(Number(amount) || 0);
-  if (amount < 1) throw new Error("1枚以上投資してください");
-  if (!["normal", "double", "inverse"].includes(kind)) throw new Error("投資の種類が不正です");
-  const baseline = await scoreTotalLast72h();
-  const ref = userRef();
-  const ok = await runTransaction(db, async tx => {
-    const data = (await tx.get(ref)).data() || {};
-    if ((data.tickets ?? 0) < amount) return false;
-    tx.update(ref, { tickets: (data.tickets ?? 0) - amount });
-    return true;
-  });
-  if (!ok) throw new Error("チケットが足りません");
-  if (state.profile) { state.profile.tickets -= amount; emit(); }
-  try {
-    const invRef = await addDoc(collection(db, "investments"), {
-      uid: state.user.uid, amount, kind, baseline, metric: "score", settled: false, createdAt: serverTimestamp()
-    });
-    return { id: invRef.id, amount, kind, baseline, metric: "score" };
-  } catch (err) {
-    await updateDoc(ref, { tickets: increment(amount) }).catch(() => {});
-    if (state.profile) { state.profile.tickets += amount; emit(); }
-    throw err;
-  }
-}
-
-export async function listMyInvestments() {
-  const snap = await getDocs(query(collection(db, "investments"), where("uid", "==", state.user.uid)));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
-    .filter(i => !i.settled)
-    .sort((a, b) => playsTime(b.createdAt) - playsTime(a.createdAt));
-}
-
-export async function settleInvestment(inv) {
-  // metric:"score" が新規（直近72時間の全プレイヤー獲得スコア合計）。
-  // metric 無しの旧投資は、baseline がガチャプレイ回数ベースのため従来通り gachaPlays ベースで精算する
-  const metric = inv.metric || "plays";
-  const current = metric === "score" ? await scoreTotalLast72h() : await gachaPlaysLast12h();
-  const { ratio, payout } = investmentPayout(inv.amount, inv.kind, inv.baseline, current);
-  const invRef = doc(db, "investments", inv.id);
-  const done = await runTransaction(db, async tx => {
-    const snap = await tx.get(invRef);
-    if (!snap.exists() || snap.data().settled) return false;
-    const uRef = userRef();
-    const u = (await tx.get(uRef)).data() || {};
-    tx.update(uRef, { tickets: (u.tickets ?? 0) + payout });
-    tx.update(invRef, { settled: true, payout, ratio, currentAtSettle: current, settledAt: serverTimestamp() });
-    return true;
-  });
-  if (!done) throw new Error("すでに精算済みです");
-  if (state.profile) { state.profile.tickets = (state.profile.tickets ?? 0) + payout; emit(); }
-  return { ratio, payout, current, metric };
 }
 
 /* ---------- アカウント ---------- */
