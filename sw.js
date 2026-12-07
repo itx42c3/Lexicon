@@ -4,7 +4,7 @@
  * これにより古い JS が残って更新が届かない事故を避ける。
  * Firebase / Firestore / Google Fonts / CDN など他オリジンには一切介入しない。
  */
-const CACHE_NAME = "lexicon-v1";
+const CACHE_NAME = "lexicon-v2";
 
 self.addEventListener("install", (event) => {
   // 新しい SW を即時有効化する
