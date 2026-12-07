@@ -283,6 +283,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .spell-key:active { background: var(--surface); border-color: var(--accent); }
+.spell-key svg { display: block; margin: 0 auto; pointer-events: none; }
 .spell-key-func { flex: 1.5 1 0; font-size: 16px; background: var(--surface); }
 .spell-key-wide { flex: 5 1 0; }
 .spell-key.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
