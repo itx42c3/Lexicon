@@ -52,6 +52,11 @@ export function attachSpellGuard(input) {
   input.addEventListener("compositionend", clean);
 }
 
+// キーのアイコン（文字の ⇧ ⌫ ⏎ は環境で見た目が崩れるので SVG で描く）
+const ICON_SHIFT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5 20 11h-4.5v9.5h-7V11H4L12 3.5Z"/></svg>';
+const ICON_BACKSPACE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 5.5H9.8L2.5 12l7.3 6.5H21a1 1 0 0 0 1-1v-11a1 1 0 0 0-1-1Z"/><path d="m13.8 9.2 4.6 5.6M18.4 9.2l-4.6 5.6"/></svg>';
+const ICON_RETURN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>';
+
 // iOS キーボード風の配置：
 // 英字：qwertyuiop / asdfghjkl（字下げ） / ⇧ zxcvbnm ⌫ / 123 space ⏎
 // 数字：1234567890 / -/:;()$&@"（字下げ） / .,?!' ⌫ / ABC space ⏎
@@ -89,11 +94,12 @@ export function createSpellKeyboard(input) {
   };
   const submit = () => { input.form?.requestSubmit?.(); };
 
-  const makeKey = (label, onClick, { wide = false, func = false, active = false, ariaLabel = null } = {}) => {
+  const makeKey = (label, onClick, { wide = false, func = false, active = false, ariaLabel = null, svg = null } = {}) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = `spell-key${wide ? " spell-key-wide" : ""}${func ? " spell-key-func" : ""}${active ? " is-active" : ""}`;
-    b.textContent = label;
+    if (svg) b.innerHTML = svg;
+    else b.textContent = label;
     if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
     if (active) b.setAttribute("aria-pressed", "true");
     // ボタンのタップで入力欄のフォーカスが外れないようにする
@@ -115,26 +121,26 @@ export function createSpellKeyboard(input) {
     if (layout === "letters") {
       kbd.appendChild(row("qwertyuiop".split("").map(ch => makeKey(ch, () => insert(ch)))));
       kbd.appendChild(row("asdfghjkl".split("").map(ch => makeKey(ch, () => insert(ch))), { indented: true }));
-      const row3 = [makeKey("⇧", () => { shift = !shift; render(); }, { func: true, active: shift, ariaLabel: "シフト" })];
+      const row3 = [makeKey("", () => { shift = !shift; render(); }, { func: true, active: shift, ariaLabel: "シフト", svg: ICON_SHIFT })];
       for (const ch of "zxcvbnm") row3.push(makeKey(ch, () => insert(ch)));
-      row3.push(makeKey("⌫", backspace, { func: true, ariaLabel: "1文字消す" }));
+      row3.push(makeKey("", backspace, { func: true, ariaLabel: "1文字消す", svg: ICON_BACKSPACE }));
       kbd.appendChild(row(row3));
       kbd.appendChild(row([
         makeKey("123", () => { layout = "numbers"; shift = false; render(); }, { func: true, ariaLabel: "数字キーボードに切り替え" }),
         makeKey("", () => insert(" "), { wide: true, ariaLabel: "空白" }),
-        makeKey("⏎", submit, { func: true, ariaLabel: "解答する" }),
+        makeKey("", submit, { func: true, ariaLabel: "解答する", svg: ICON_RETURN }),
       ]));
     } else {
       kbd.appendChild(row("1234567890".split("").map(ch => makeKey(ch, () => insert(ch)))));
       kbd.appendChild(row("-/:;()$&@\"".split("").map(ch => makeKey(ch, () => insert(ch))), { indented: true }));
       const row3 = [];
       for (const ch of ".,?!'") row3.push(makeKey(ch, () => insert(ch)));
-      row3.push(makeKey("⌫", backspace, { func: true, ariaLabel: "1文字消す" }));
+      row3.push(makeKey("", backspace, { func: true, ariaLabel: "1文字消す", svg: ICON_BACKSPACE }));
       kbd.appendChild(row(row3));
       kbd.appendChild(row([
         makeKey("ABC", () => { layout = "letters"; render(); }, { func: true, ariaLabel: "英字キーボードに切り替え" }),
         makeKey("", () => insert(" "), { wide: true, ariaLabel: "空白" }),
-        makeKey("⏎", submit, { func: true, ariaLabel: "解答する" }),
+        makeKey("", submit, { func: true, ariaLabel: "解答する", svg: ICON_RETURN }),
       ]));
     }
   }
