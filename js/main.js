@@ -19,7 +19,7 @@ import trainingView from "./views/training.js";
 
 const ROUTES = {
   home: { view: homeView, label: "ホーム" },
-  gacha: { view: gachaView, label: "チケット" },
+  gacha: { view: gachaView, label: "ガチャ" },
   reward: { view: rewardView, label: "報酬" },
   ranking: { view: rankingView, label: "ランキング" },
   words: { view: wordsView, label: "単語帳" },
@@ -91,7 +91,7 @@ function refreshChrome() {
     badge.hidden = !count;
     badge.textContent = count > 99 ? "99+" : count;
   });
-  $("#top-ticket-link").hidden = current?.name === "gacha"; // チケット画面は本文に枚数がある
+  $("#top-ticket-link").hidden = current?.name === "gacha"; // ガチャ画面は本文に枚数がある
   $("#top-tickets").textContent = fmt(state.profile?.tickets);
 }
 
