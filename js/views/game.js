@@ -1,6 +1,7 @@
 // プレイ画面（学習・対戦・システム英単語）と結果
 import { state, emit, folderWords } from "../state.js";
 import { pickQuestions, normalizeAnswer, clearReward, battleScore } from "../logic.js";
+import { attachSpellGuard, createSpellKeyboard, isTouchDevice } from "../spell-input.js";
 import { saveClear, addBattleRecord, addBattleTotals, recordPlay, grantMilestones } from "../data.js";
 import { MAP_SIZE, isClear, rewardText } from "../rewards.js";
 import { $, $$, esc, fmt, icon, toast, confirmDialog, onActions } from "../ui.js";
@@ -93,7 +94,7 @@ function draw() {
     ${q.isSpell ? `
       <form class="spell">
         <p class="muted">答えは <b class="first">${esc(first)}</b> で始まります。全体を入力してください。</p>
-        <input id="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(first)}…" aria-label="英単語">
+        <input id="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" lang="en" placeholder="${esc(first)}…" aria-label="英単語">
         <button class="btn btn-primary btn-big">解答する</button>
       </form>` : `
       <div class="choices">
@@ -104,6 +105,15 @@ function draw() {
   const form = $(".spell", rootEl);
   if (form) {
     const input = $("#answer", form);
+    // 全角文字など英単語に使わない文字は入れさせない（デスクトップ・スマホ共通）
+    attachSpellGuard(input);
+    if (isTouchDevice()) {
+      // スマホ：ネイティブキーボード（予測変換・IME）を出さず、画面内の QWERTY を使う
+      input.readOnly = true;
+      input.inputMode = "none";
+      const submitBtn = $("button.btn-primary", form);
+      form.insertBefore(createSpellKeyboard(input), submitBtn);
+    }
     form.addEventListener("submit", e => { e.preventDefault(); submitSpell(); });
     input.addEventListener("keydown", e => { if (e.key === "Enter" && (e.isComposing || e.repeat)) e.preventDefault(); });
     input.focus();
