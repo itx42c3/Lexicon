@@ -270,7 +270,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .choice.wrong { border-color: var(--danger); box-shadow: inset 0 0 0 2px var(--danger); }
 .choice.wrong::after { content: "あなたの解答"; margin-left: auto; color: var(--danger); font-size: 13px; white-space: nowrap; }
 .spell { display: flex; flex-direction: column; gap: 10px; }
-.spell input { font-size: 22px; min-height: 56px; }
+.spell input { font-size: 22px; min-height: 56px; ime-mode: disabled; }
 /* スマホ用 QWERTY キーボード（デスクトップでは作られない。iOS キーボード風の配置） */
 .spell-kbd { display: flex; flex-direction: column; gap: 6px; }
 .spell-kbd-row { display: flex; gap: 4px; justify-content: center; }
