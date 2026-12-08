@@ -24,10 +24,12 @@ export const emit = () => listeners.forEach(fn => fn());
 
 export const isAdmin = () => ADMIN_EMAILS.includes((state.user?.email || "").toLowerCase());
 // 管理者には UR 称号「開発者」（ui-items.js の title_developer）を自動付与する
+// itx42c3@gmail.com には N 称号「元開発者」（ui-items.js の title_former_developer）も自動付与する
 
 export const ownedIds = () => {
   const ids = new Set([...(state.profile?.ownedItems || []), ...STARTER_ITEM_IDS]);
   if (isAdmin()) ids.add("title_developer");
+  if ((state.user?.email || "").toLowerCase() === "itx42c3@gmail.com") ids.add("title_former_developer");
   return ids;
 };
 export const folderWords = folderId => state.systemWords.filter(w => w.folderId === folderId && w.en && w.ja);
