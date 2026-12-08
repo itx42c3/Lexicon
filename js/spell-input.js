@@ -2,10 +2,12 @@
 // - スマホ：ネイティブキーボードを出さず、画面内の QWERTY キーボードで入力する
 // - デスクトップ：全角文字など半角英数字・記号以外の文字の入力をその場で弾く
 
-// スマホ判定：細かいポインタ（マウス等）がない端末、またはモバイル端末でタッチがある場合。
-// タッチ対応の Windows ノート等（pointer: fine）では独自キーボードを出さない。
+// スマホ判定：細かいポインタがなく、タッチが主の端末。
+// マウスやトラックパッドがある端末（タッチ対応ノートPCや、キーボード付きiPad）では
+// 独自キーボードを出さず、物理キーボードでの入力を優先する。
 export function isTouchDevice() {
   if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(pointer: fine)").matches) return false;
   if (window.matchMedia?.("(pointer: coarse)").matches) return true;
   const touch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
   return touch && /Mobi|Android|iPhone|iPad|iPod/.test(navigator.userAgent || "");
@@ -27,8 +29,10 @@ export function attachSpellGuard(input) {
   input.setAttribute("spellcheck", "false");
   input.setAttribute("lang", "en");
 
+  // 変換中（IMEの編集中）は弾かない：編集中の文字を除去すると変換自体が壊れて
+  // キーボードで何も打てなくなる。確定したあと compositionend で除去する。
   input.addEventListener("beforeinput", e => {
-    if (e.data == null) return; // 削除など data のない操作は通す
+    if (e.data == null || e.isComposing || e.inputType === "insertCompositionText") return; // 削除など data のない操作は通す
     if (sanitizeSpellText(e.data) !== e.data) e.preventDefault();
   });
   const clean = () => {
@@ -48,7 +52,7 @@ export function attachSpellGuard(input) {
     input.value = cleaned;
     try { input.setSelectionRange(start - removedStart, end - removedEnd); } catch { /* 対応外の入力欄では無視 */ }
   };
-  input.addEventListener("input", clean);
+  input.addEventListener("input", e => { if (!e.isComposing) clean(); });
   input.addEventListener("compositionend", clean);
 }
 
@@ -93,6 +97,15 @@ export function createSpellKeyboard(input) {
     input.focus({ preventScroll: true });
   };
   const submit = () => { input.form?.requestSubmit?.(); };
+
+  // 物理キーボード対応：入力欄は readonly でも keydown は届くので、
+  // 独自キーボード表示中でもハードウェアキーボード（キーボード付きiPadやタッチ対応PC）で打てるようにする。
+  input.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.key === "Backspace") { e.preventDefault(); backspace(); }
+    else if (e.key === "Enter") { e.preventDefault(); submit(); }
+    else if (e.key.length === 1 && sanitizeSpellText(e.key) === e.key) { e.preventDefault(); insert(e.key); }
+  });
 
   const makeKey = (label, onClick, { wide = false, func = false, active = false, ariaLabel = null, svg = null } = {}) => {
     const b = document.createElement("button");
