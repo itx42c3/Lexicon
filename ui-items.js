@@ -29,7 +29,9 @@ export const UI_ITEMS = [
   { id: "title_default", type: "title", title: "見習い単語ハンター", name: "称号：見習い単語ハンター", rarity: "N" },
   { id: "title_master", type: "title", title: "単語の達人", name: "称号：単語の達人", rarity: "SSR" },
   // 管理者専用称号（adminOnly: ガチャでは排出されず、管理者アカウントに自動付与される）
+  // 「元開発者」は itx42c3@gmail.com 専用（state.js の ownedIds で付与）
   { id: "title_developer", type: "title", title: "開発者", name: "称号：開発者", rarity: "UR", adminOnly: true },
+  { id: "title_former_developer", type: "title", title: "元開発者", name: "称号：元開発者", rarity: "N", adminOnly: true },
 
   // 行動報酬の称号（rewardOnly: ガチャでは排出されず、マイルストーン達成で自動付与）
   // reward: { kind: "clears" | "score" | "battles", threshold: 達成条件 }
